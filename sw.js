@@ -20,7 +20,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin) {
     // 게임 파일만 다룬다: 인터넷이 되면 새 것을 받아 바꿔 두고, 안 되면 저장해 둔 것을 쓴다
     if (req.mode !== 'navigate' && !STATIC.test(url.pathname)) return;
-    e.respondWith(fetch(req).then(keep).catch(() => caches.match(req, { ignoreSearch: true, ignoreVary: true })
+    // 주소 뒤에 ?가 붙은 것(설치하러 넘어올 때의 ?install=1 등)은 같은 파일이라 따로 저장하지 않는다
+    e.respondWith(fetch(req).then((res) => (url.search ? res : keep(res))).catch(() => caches.match(req, { ignoreSearch: true, ignoreVary: true })
       .then((r) => r || (req.mode === 'navigate' ? caches.match('./') : null)).then((r) => r || Response.error())));
   } else if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     // 글꼴: 저장해 둔 것이 있으면 그것부터

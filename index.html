@@ -235,6 +235,10 @@ body.has-ib:not(.live) #toast{top:calc(var(--ibh) + env(safe-area-inset-top) + 8
 .how-copy{display:flex;align-items:center;gap:8px;margin-top:12px}
 #how-url{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;padding:9px 10px;border:2px dashed var(--ink);border-radius:12px;background:#fff;-webkit-user-select:text;user-select:text}
 .how-copy .btn{flex:none;min-height:44px;padding:6px 14px;font-size:17px}
+#how-steps[hidden],.how-copy[hidden],#how-go[hidden]{display:none}
+#how-end{flex-direction:column}
+#how-end .btn{flex:none}
+#how-alt{min-height:44px;font-size:17px}
 
 /* ---------- 로그인 · 회원가입 · 내 계정 ---------- */
 .auth{gap:8px}
@@ -653,16 +657,17 @@ button.chip.ch:not(:disabled)::after{content:'';width:0;height:0;border:5px soli
   </div>
 </section>
 
-<!-- 앱으로 설치하는 방법: 버튼 한 번으로 설치할 수 없는 브라우저(아이폰, 맥 사파리, 파이어폭스, 다른 앱 안)에서 보여 준다 -->
+<!-- 앱으로 설치하는 방법: 버튼 한 번으로 설치할 수 없을 때 보여 준다 (아이폰, 맥 사파리, 다른 앱 안, 바로가기만 만드는 브라우저) -->
 <section class="modal" id="m-how" hidden>
   <div class="sheet">
     <button class="x" data-act="how-close" aria-label="닫기">×</button>
     <h2 id="how-title">앱으로 설치하기</h2>
     <p class="how-note" id="how-note" hidden></p>
     <ol class="how-steps" id="how-steps"></ol>
+    <div class="row" id="how-go" hidden><button class="btn primary big" id="how-main" data-act="how-main"></button></div>
     <div class="how-copy" id="how-copy" hidden><span id="how-url"></span><button class="btn" data-act="copy-url">주소 복사</button></div>
     <p class="credit" id="how-foot"></p>
-    <div class="row"><button class="btn primary" data-act="how-close">알겠어요</button></div>
+    <div class="row" id="how-end"><button class="btn" id="how-alt" data-act="install-here" hidden>여기에 바로가기만 만들기</button><button class="btn primary" id="how-ok" data-act="how-close">알겠어요</button></div>
   </div>
 </section>
 
@@ -2008,34 +2013,44 @@ function leaveGame(){
 }
 
 /* ================= 앱으로 설치하기 띠 =================
-   인터넷 주소로 열었고 아직 앱으로 설치하지 않았을 때 화면 맨 위에 띠를 보여 준다. 누르면 브라우저마다 되는 방법으로 설치하게 한다.
-   - 크롬·엣지·삼성 인터넷 등: 브라우저가 건네주는 설치 창을 바로 띄운다(한 번 누르면 끝).
-   - 아이폰, 맥 사파리, 파이어폭스: 웹 페이지가 설치 창을 띄울 수 없어서, 직접 누르는 순서를 안내 창으로 보여 준다.
-   - 다른 앱 안(카카오톡 등)이나 설치가 안 되는 브라우저: 크롬으로 여는 방법을 알려 준다. */
+   인터넷 주소로 열었고 아직 앱으로 설치하지 않았을 때 화면 맨 위에 띠를 보여 준다. 누르면 그 자리에서 되는 가장 좋은 방법으로 설치하게 한다.
+   - 크롬·삼성 인터넷(안드로이드), 컴퓨터의 크롬·엣지·브레이브: 브라우저가 건네주는 설치 창을 바로 띄운다(한 번 누르면 끝).
+   - 다른 앱 안(카카오톡 등): 그 안에서는 설치할 수 없다. 누르면 크롬(아이폰은 사파리)으로 넘어가고, 넘어간 곳에서 바로 설치를 묻는다.
+   - 안드로이드의 브레이브·엣지·웨일·파이어폭스 등: 홈 화면 바로가기만 만들 수 있다. 진짜 앱처럼 설치하려면 크롬으로 열게 한다.
+   - 아이폰, 맥 사파리: 웹 페이지가 설치 창을 띄울 수 없어서, 직접 누르는 순서를 안내 창으로 보여 준다. */
 const Install = (() => {
   const HIDE_KEY = 'nyam-mukbang.install-hide', HIDE_DAYS = 30;
   let top = false; try { top = window.self === window.top; } catch (e) {}
   const can = top && !window.claude && window.isSecureContext && /^https?:$/.test(location.protocol);
   const ua = navigator.userAgent || '';
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ios = ipad || /iPhone|iPod/.test(ua);
   const android = /Android/i.test(ua);
-  const inApp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|BAND\//i.test(ua) || (android && /; wv\)/.test(ua));   // 다른 앱 안에서 연 화면
+  const kakao = /KAKAOTALK/i.test(ua);
+  const knownApp = kakao || /NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|BAND\//i.test(ua);   // 바깥 브라우저로 넘겨 줄 줄 아는 앱들
+  const inApp = knownApp || (android && /; wv\)/.test(ua));   // 다른 앱 안에서 연 화면
   const otherIOS = /CriOS|FxiOS|EdgiOS|Whale/.test(ua);   // 아이폰의 크롬 등
   const firefox = !ios && /Firefox\//.test(ua);
   const macSafari = !ios && /Macintosh/.test(ua) && /Version\/[\d.]+.*Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
   const hasPrompt = 'onbeforeinstallprompt' in window;   // 크롬 계열: 설치할 수 있으면 브라우저가 신호를 준다
+  const brave = !!navigator.brave;                        // 브레이브는 이름표가 크롬과 똑같아서 이것으로 알아본다
+  // 안드로이드에서 진짜 앱(앱 목록에도 생기는 것)으로 설치해 주는 브라우저는 크롬과 삼성 인터넷뿐이다. 나머지는 홈 화면 바로가기만 만든다
+  const realInstall = /SamsungBrowser\//.test(ua) || (/Chrome\//.test(ua) && !brave && !/EdgA\/|OPR\/|OPT\/|Whale\/|DuckDuckGo\/|Vivaldi\/|YaBrowser\/|UCBrowser\/|MiuiBrowser\//.test(ua));
   const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
   const installed = () => mq('(display-mode: standalone)') || mq('(display-mode: fullscreen)') || navigator.standalone === true;
+  // "설치하기"를 눌러 다른 앱에서 넘어왔다는 표시(?install=1). 읽고 나면 주소에서 지운다
+  let came = false;
+  try { const q = new URLSearchParams(location.search); came = q.get('install') === '1';
+    if (came) { q.delete('install'); const rest = q.toString(); history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } } catch (e) {}
   let deferred = null;   // 크롬이 건네준 설치 창 (한 번만 쓸 수 있다)
   let closed = false; try { closed = Date.now() - Number(localStorage.getItem(HIDE_KEY) || 0) < HIDE_DAYS * 864e5; } catch (e) {}
-  // 이 브라우저에서 설치하는 방법. 빈 값이면 띠를 보여 주지 않는다
+  // 이 자리에서 설치하는 방법. 빈 값이면 띠를 보여 주지 않는다
   function kind(){
+    if (ios) return inApp ? 'iosapp' : 'ios';
+    if (android && inApp) return 'inapp';
+    if (android && !realInstall) return 'shortcut';
     if (deferred) return 'prompt';
-    if (ios) return 'ios';
-    if (inApp) return 'inapp';
     if (macSafari) return 'mac';
-    if (firefox && android) return 'firefox';
     if (!hasPrompt) return 'other';
     return '';   // 크롬 계열인데 신호가 없다: 이미 설치했거나 곧 신호가 온다
   }
@@ -2047,57 +2062,96 @@ const Install = (() => {
     bar.hidden = !show; document.body.classList.toggle('has-ib', show);
     $('#row-install').hidden = !available();
     if (was !== show) dispatchEvent(new Event('resize'));   // 화면이 밀렸으니 튜토리얼 표시 자리를 다시 잡게 한다
+    if (came) arrive();
   }
+  /* ----- 다른 브라우저로 넘어가는 주소 ----- */
+  const pageUrl = () => location.origin + location.pathname;
+  const toChrome = () => `intent://${location.host}${location.pathname}?install=1#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;end`;
+  const toSafari = () => kakao ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(pageUrl() + '?install=1') : 'x-safari-' + pageUrl() + '?install=1';
+  const jump = url => { try { location.href = url; } catch (e) {} };
   /* ----- 설치 안내 창에 쓸 그림과 글 ----- */
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const SHARE = SVG('<path d="M12 15V3M8 6.5 12 2.5l4 4M7 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-1"/>');
   const PLUS = SVG('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>');
-  const OUT = SVG('<path d="M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V14M13 5h6v6M19 5l-8 8"/>');
   const HOME = '홈 화면에 생긴 냠냠 먹방 그림을 누르면 앱처럼 열려요.';
+  const DEVICE = ipad ? '아이패드' : '아이폰';
+  // steps: 누르는 순서 / open: 큰 단추로 넘어갈 곳 / ask: 큰 단추가 설치 창을 띄운다 / alt: "여기에 바로가기만 만들기"도 보여 준다
   const GUIDE = {
-    ios: { title: ipad ? '아이패드에 설치하기' : '아이폰에 설치하기', foot: HOME, steps: () => [
+    ios: { title: DEVICE + '에 설치하기', foot: HOME, steps: () => [
       [SHARE, '<b>공유 버튼</b>을 눌러요.', otherIOS || ipad ? '주소창 옆이나 점 세 개(•••) 안에 있어요.' : '화면 아래에 있어요. 안 보이면 점 세 개(•••)를 먼저 눌러요.'],
       [PLUS, '목록을 내려서 <b>홈 화면에 추가</b>를 눌러요.'],
       ['추가', '오른쪽 위 <b>추가</b>를 눌러요.']] },
+    iosapp: { title: DEVICE + '에 설치하기', note: '여기(앱 안)에서는 설치할 수 없어요. <b>사파리</b>로 열어야 해요.', open: ['사파리로 열기', toSafari], copy: true,
+      foot: '안 열리면 주소를 복사해서 사파리에 붙여 넣어요.' },
+    inapp: { title: '크롬으로 열어요', note: '여기(앱 안)에서는 설치할 수 없어요. <b>크롬</b>으로 열어야 해요.', open: ['크롬으로 열기', toChrome], copy: true,
+      foot: '안 열리면 주소를 복사해서 크롬에 붙여 넣어요.' },
+    shortcut: { title: '크롬에서 설치해요', note: (brave ? '브레이브는' : '이 브라우저는') + ' 홈 화면에 바로가기만 만들어요. <b>크롬</b>으로 열면 진짜 앱처럼 설치돼요.', open: ['크롬으로 열기', toChrome], alt: true },
+    ask: { title: '앱으로 설치해요', ask: true, foot: '설치하기를 누르면 설치 창이 나와요.' },
+    menu: { title: '크롬에서 설치하기', foot: '"앱 열기"가 보이면 이미 설치한 거예요. 홈 화면에서 찾아봐요.', steps: () => [
+      ['⋮', '<b>메뉴(⋮)</b>를 눌러요.', '주소창 옆에 있어요.'],
+      [PLUS, '<b>홈 화면에 추가</b>를 눌러요.', '"앱 설치"라고 나오기도 해요.'],
+      ['설치', '<b>설치</b>를 눌러요.']] },
     mac: { title: '맥 사파리에 설치하기', foot: '화면 아래 Dock에 생긴 냠냠 먹방 그림을 누르면 앱처럼 열려요.', steps: () => [
       ['파일', '화면 맨 위 메뉴에서 <b>파일</b>을 눌러요.', '공유 버튼을 눌러도 돼요.'],
       ['Dock', '<b>Dock에 추가</b>를 눌러요.'],
       ['추가', '<b>추가</b>를 눌러요.']] },
-    firefox: { title: '파이어폭스에 설치하기', foot: HOME, steps: () => [
+    firefox: { title: '파이어폭스에 바로가기 만들기', foot: HOME, steps: () => [
       ['⋮', '<b>메뉴(⋮)</b>를 눌러요.', '주소창 옆에 있어요.'],
       [PLUS, '<b>홈 화면에 앱 추가</b>를 눌러요.', '"홈 화면에 추가"나 "설치"라고 나오기도 해요.'],
       ['추가', '<b>추가</b>를 눌러요.']] },
-    inapp: { title: '크롬으로 열어요', note: '이 앱 안에서는 설치할 수 없어요. 크롬으로 열면 설치할 수 있어요.', copy: true, steps: () => [
-      ['⋮', '<b>메뉴</b>를 눌러요.', '점 세 개(⋮)나 공유 버튼이에요.'],
-      [OUT, '<b>다른 브라우저로 열기</b>를 눌러요.'],
-      ['설치', '크롬에서 열리면 맨 위 <b>설치하기</b>를 눌러요.']] },
     other: { title: '크롬으로 열어요', note: '이 브라우저는 앱 설치가 안 돼요. 크롬이나 엣지로 열면 설치할 수 있어요.', copy: true, steps: () => [
       ['복사', '아래 <b>주소 복사</b>를 눌러요.'],
       ['크롬', '<b>크롬</b>이나 <b>엣지</b>를 열고 주소를 붙여 넣어요.'],
       ['설치', '맨 위 <b>설치하기</b>를 눌러요.']] }
   };
-  const pageUrl = () => location.origin + location.pathname;
+  let cur = '';   // 지금 열어 둔 안내
   function guide(k){
-    const g = GUIDE[k], iosInApp = k === 'ios' && inApp;
-    const note = iosInApp ? '먼저 <b>사파리</b>로 이 주소를 열어 주세요. 다른 앱 안에서는 설치할 수 없어요.' : g.note || '';
+    const g = GUIDE[k], steps = g.steps ? g.steps() : [], big = g.open ? g.open[0] : g.ask ? '설치하기' : '';
+    cur = k;
     $('#how-title').textContent = g.title;
-    $('#how-note').innerHTML = note; $('#how-note').hidden = !note;
-    $('#how-steps').innerHTML = g.steps().map(([pic, text, hint]) => `<li><span class="how-i" aria-hidden="true">${pic}</span><span>${text}${hint ? `<small>${hint}</small>` : ''}</span></li>`).join('');
-    $('#how-copy').hidden = !(g.copy || iosInApp); $('#how-url').textContent = pageUrl().replace(/^https?:\/\//, '').replace(/\/$/, '');
-    const foot = iosInApp ? '' : g.foot || '';   // 알림 글이 있을 때는 짧게
-    $('#how-foot').textContent = foot; $('#how-foot').hidden = !foot;
+    $('#how-note').innerHTML = g.note || ''; $('#how-note').hidden = !g.note;
+    $('#how-steps').innerHTML = steps.map(([pic, text, hint]) => `<li><span class="how-i" aria-hidden="true">${pic}</span><span>${text}${hint ? `<small>${hint}</small>` : ''}</span></li>`).join('');
+    $('#how-steps').hidden = !steps.length;
+    $('#how-main').textContent = big; $('#how-go').hidden = !big;
+    $('#how-copy').hidden = !g.copy; $('#how-url').textContent = pageUrl().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    $('#how-foot').textContent = g.foot || ''; $('#how-foot').hidden = !g.foot;
+    $('#how-alt').hidden = !(g.alt && (deferred || firefox));
+    const ok = $('#how-ok'); ok.textContent = g.ask ? '나중에 할게요' : big ? '닫기' : '알겠어요'; ok.classList.toggle('primary', !big);
     openM('m-how');
   }
-  async function go(){
+  async function prompt(){
+    const ev = deferred; if (!ev) return;
+    closeM('m-how');
+    try { await ev.prompt(); } catch (e) { return; }   // 창을 못 띄웠으면 그대로 둔다 (다시 누를 수 있게)
+    let r = null; try { r = await ev.userChoice; } catch (e) {}
+    if (deferred === ev) deferred = null;              // 한 번 쓴 창은 다시 못 쓴다. 취소했으면 크롬이 새 창을 다시 건네준다
+    if (r && r.outcome === 'accepted') toast('설치했어요! 홈 화면에서 열어요');
+    render();
+  }
+  // 띠의 "설치하기"
+  function go(){
     const k = kind();
-    if (k === 'prompt') {
-      const ev = deferred;
-      try { await ev.prompt(); } catch (e) { return; }   // 창을 못 띄웠으면 그대로 둔다 (다시 누를 수 있게)
-      let r = null; try { r = await ev.userChoice; } catch (e) {}
-      if (deferred === ev) deferred = null;              // 한 번 쓴 창은 다시 못 쓴다. 취소했으면 크롬이 새 창을 다시 건네준다
-      if (r && r.outcome === 'accepted') toast('설치했어요! 홈 화면에서 열어요');
-      render();
-    } else if (k) guide(k);
+    if (k === 'prompt') return prompt();
+    if (!k) return;
+    guide(k);
+    // 잘 아는 앱 안에서는 묻지 않고 바로 넘어간다. 못 넘어가면 방금 연 안내 창이 남아 있다
+    if ((k === 'inapp' && knownApp) || (k === 'iosapp' && kakao)) jump(GUIDE[k].open[1]());
+  }
+  // 안내 창의 큰 단추
+  function main(){
+    const g = GUIDE[cur]; if (!g) return;
+    if (g.ask) return deferred ? prompt() : guide('menu');   // 설치 창이 아직 안 왔으면 직접 누르는 순서를 알려 준다
+    if (g.open) jump(g.open[1]());
+  }
+  // "여기에 바로가기만 만들기"
+  function here(){ if (deferred) return prompt(); if (firefox) guide('firefox'); }
+  // "설치하기"를 눌러 넘어온 화면: 다음에 할 일을 바로 보여 준다
+  function arrive(){
+    came = false;
+    if (!can || installed()) return;
+    const k = kind();
+    if (k === 'ios') guide('ios');
+    else if (android && (k === 'prompt' || k === '')) guide('ask');
   }
   async function copy(){
     try { await navigator.clipboard.writeText(pageUrl()); Snd.pop(); toast('주소를 복사했어요'); }
@@ -2106,9 +2160,9 @@ const Install = (() => {
   function hide(){ closed = true; try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch (e) {} render(); }
   if (can) {
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; render(); });
-    addEventListener('appinstalled', () => { deferred = null; render(); });
+    addEventListener('appinstalled', () => { deferred = null; if (cur === 'ask' || cur === 'menu') closeM('m-how'); render(); });
   }
-  return { render, go, hide, copy };
+  return { render, go, main, here, hide, copy };
 })();
 
 /* ================= 버튼 동작 ================= */
@@ -2145,6 +2199,8 @@ const ACT = {
   install(){ Snd.pop(); closeM('m-help'); Install.go(); },
   'install-hide'(){ Snd.back(); Install.hide(); },
   'how-close'(){ Snd.back(); closeM('m-how'); },
+  'how-main'(){ Snd.pop(); Install.main(); },
+  'install-here'(){ Snd.pop(); Install.here(); },
   'copy-url'(){ Install.copy(); },
   'tut-again'(){ Snd.pop(); closeM('m-help'); startTut(); },
   reset(el){
