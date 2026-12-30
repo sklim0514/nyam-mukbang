@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>냠냠 먹방 스튜디오</title>
+<meta name="theme-color" content="#FFD23F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="냠냠 먹방">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="어린이를 위한 ASMR 먹방 방송 놀이 게임. 채널 이름을 정하고 주인공을 꾸민 뒤, 핸드폰으로 피자, 떡볶이, 라면, 마라탕을 주문하거나 과일 탕후루를 직접 만들어 식탁에 올리고, 라이브 방송을 켜서 음식을 눌러 먹으면 진짜 같은 먹는 소리가 나고 댓글이 올라오며 코인을 받는다. 구독자 10만 명이 되면 실버 버튼을 받는다. 핸드폰 화면에서도 할 수 있다. 노란 배경에 굵은 테두리의 스티커 같은 그림체. 먹방 게임, ASMR, 방송 놀이.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2071,6 +2079,19 @@ function start(data){
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S);
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+
+// 홈 화면 앱: Claude 밖에서(인터넷 주소로) 열었을 때 게임 파일을 기기에 저장해 두어, 앱처럼 설치하고 인터넷 없이도 열 수 있게 한다
+try {
+  if ('serviceWorker' in navigator && window.isSecureContext && window.self === window.top && !window.claude && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // 처음 연 날에는 저장 기능이 켜지기 전에 글꼴을 이미 받아 버리므로, 받은 글꼴 주소를 알려 주어 따로 저장하게 한다
+    const keepFonts = () => navigator.serviceWorker.ready.then(reg => {
+      const urls = performance.getEntriesByType('resource').map(e => e.name).filter(u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u));
+      if (reg.active && urls.length) reg.active.postMessage({ type: 'keep', urls });
+    }).catch(() => {});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(keepFonts, 1500)); else setTimeout(keepFonts, 4000);
+  }
+} catch (e) {}
 })();
 </script>
 </body>
