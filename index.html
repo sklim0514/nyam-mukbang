@@ -200,6 +200,38 @@ h1,h2{font-family:var(--display);font-weight:400;text-wrap:balance;line-height:1
 .sugg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .sugg button{border:2.5px solid var(--ink);border-radius:999px;background:#fff;padding:3px 12px;font-size:16px}
 .err{color:var(--tomato);font-size:16px;min-height:1.3em}
+/* ---------- 앱으로 설치하기 띠 (화면 맨 위) ---------- */
+:root{--ibh:50px}
+#ib{position:fixed;left:0;right:0;top:0;z-index:60;height:calc(var(--ibh) + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;
+  padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));background:var(--ink);color:#fff;font-size:17px;line-height:1.2}
+#ib img{width:34px;height:34px;border-radius:9px;flex:none;background:var(--sun)}
+.ib-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib-go{flex:none;min-height:38px;padding:4px 16px;border:0;border-radius:999px;background:var(--sun);color:var(--ink);font-size:17px;box-shadow:0 3px 0 rgba(255,255,255,.35)}
+.ib-go:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(255,255,255,.35)}
+.ib-x{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:24px;line-height:1;padding:0;opacity:.85}
+body.live #ib{display:none}
+body.has-ib:not(.live) #app{padding-top:calc(var(--ibh) + env(safe-area-inset-top) + 8px)}
+body.has-ib:not(.live) .modal{padding-top:calc(var(--ibh) + env(safe-area-inset-top) + 12px)}
+body.has-ib:not(.live) #toast{top:calc(var(--ibh) + env(safe-area-inset-top) + 8px)}
+@media (max-width:480px){.ib-t .w{display:none}}
+@media (max-width:360px){#ib{gap:6px;font-size:15px}.ib-go{padding:4px 12px;font-size:16px}}
+@media (max-height:520px){:root{--ibh:40px}#ib img{width:28px;height:28px}.ib-go{min-height:32px;font-size:16px}.ib-x{width:34px;height:34px}}
+@media (max-height:520px){
+  /* 눕힌 핸드폰은 세로가 좁다: 게임 화면에서는 띠를 숨기고, 시작·로그인 화면에서만 보여 준다 (도움말 창에서 언제든 설치할 수 있다) */
+  body:not(:has(.modal.start:not([hidden]))) #ib{display:none}
+  body.has-ib:not(:has(.modal.start:not([hidden]))) #app{padding-top:max(10px,env(safe-area-inset-top))}
+  body.has-ib:not(:has(.modal.start:not([hidden]))) .modal{padding-top:max(12px,env(safe-area-inset-top))}
+  body.has-ib:not(:has(.modal.start:not([hidden]))) #toast{top:max(14px,env(safe-area-inset-top))}
+}
+/* 아이폰 설치 안내 */
+.ios-steps{list-style:none;padding:0;margin:10px 0 4px;display:flex;flex-direction:column;gap:10px;counter-reset:ios}
+.ios-steps li{display:grid;grid-template-columns:auto 52px 1fr;align-items:center;gap:10px;font-size:18px;counter-increment:ios}
+.ios-steps li::before{content:counter(ios);width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:16px}
+.ios-i{width:52px;height:52px;border:3px solid var(--ink);border-radius:14px;background:#fff;display:grid;place-items:center;color:#0A7AFF;font-size:16px}
+.ios-i svg{width:30px;height:30px}
+.ios-steps small{display:block;font-size:14px;opacity:.7;margin-top:2px}
+.ios-note{margin-top:8px;padding:8px 12px;border:3px solid var(--ink);border-radius:14px;background:#FFE9A8;font-size:16px}
+
 /* ---------- 로그인 · 회원가입 · 내 계정 ---------- */
 .auth{gap:8px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -444,6 +476,14 @@ button.chip.ch:not(:disabled)::after{content:'';width:0;height:0;border:5px soli
 </head>
 <body>
 
+<!-- 앱으로 설치하기 띠: 인터넷 주소로 열었고 아직 설치하지 않았을 때만 나온다 -->
+<div id="ib" role="region" aria-label="앱으로 설치하기" hidden>
+  <img id="ib-icon" alt="" width="34" height="34">
+  <span class="ib-t"><span class="w">냠냠 먹방을 </span>홈 화면에서 바로!</span>
+  <button class="ib-go" data-act="install">설치하기</button>
+  <button class="ib-x" data-act="install-hide" aria-label="설치 띠 닫기">×</button>
+</div>
+
 <div id="app">
   <header class="hud">
     <button class="chip ch" id="hud-ch" data-act="account" disabled><i></i><b id="hud-name">내 채널</b></button>
@@ -609,6 +649,22 @@ button.chip.ch:not(:disabled)::after{content:'';width:0;height:0;border:5px soli
   </div>
 </section>
 
+<!-- 아이폰에 설치하는 방법 (아이폰은 버튼 한 번으로 설치할 수 없다) -->
+<section class="modal" id="m-ios" hidden>
+  <div class="sheet">
+    <button class="x" data-act="ios-close" aria-label="닫기">×</button>
+    <h2>아이폰에 설치하기</h2>
+    <p class="ios-note" id="ios-safari" hidden>먼저 <b>사파리</b>로 이 주소를 열어 주세요. 다른 앱 안에서는 설치할 수 없어요.</p>
+    <ol class="ios-steps">
+      <li><span class="ios-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 6.5 12 2.5l4 4M7 10H6a1.5 1.5 0 0 0-1.500 1.500v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.500-1.500v-8A1.5 1.5 0 0 0 18 10h-1"/></svg></span><span><b>공유 버튼</b>을 눌러요.<small id="ios-where">화면 아래에 있어요. 안 보이면 점 세 개(•••)를 먼저 눌러요.</small></span></li>
+      <li><span class="ios-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span><span>목록을 내려서 <b>홈 화면에 추가</b>를 눌러요.</span></li>
+      <li><span class="ios-i" aria-hidden="true">추가</span><span>오른쪽 위 <b>추가</b>를 눌러요.</span></li>
+    </ol>
+    <p class="credit">홈 화면에 생긴 냠냠 먹방 그림을 누르면 앱처럼 열려요.</p>
+    <div class="row"><button class="btn primary" data-act="ios-close">알겠어요</button></div>
+  </div>
+</section>
+
 <!-- 내 계정 -->
 <section class="modal" id="m-acct" hidden>
   <div class="sheet">
@@ -641,6 +697,7 @@ button.chip.ch:not(:disabled)::after{content:'';width:0;height:0;border:5px soli
     <p class="credit">먹는 소리는 진짜로 먹는 소리를 녹음한 거예요. (freesound.org의 무료 녹음)</p>
     <div class="row"><button class="btn" data-act="tut-again">튜토리얼 다시 보기</button></div>
     <div class="row" id="row-acct" hidden><button class="btn" data-act="account">내 계정 · 로그아웃</button></div>
+    <div class="row" id="row-install" hidden><button class="btn" data-act="install">앱으로 설치하기</button></div>
     <div class="row"><button class="btn" id="btn-reset" data-act="reset">처음부터 다시 하기</button></div>
   </div>
 </section>
@@ -1949,6 +2006,52 @@ function leaveGame(){
   $('#chat-list').innerHTML = ''; $('#in-name').value = ''; renderAll();
 }
 
+/* ================= 앱으로 설치하기 띠 =================
+   인터넷 주소로 열었고 아직 앱으로 설치하지 않았을 때 화면 맨 위에 띠를 보여 준다.
+   안드로이드·컴퓨터 크롬: 브라우저가 건네주는 설치 창을 띠의 버튼으로 바로 띄운다(한 번 누르면 끝).
+   아이폰: 웹 페이지가 설치 창을 띄울 수 없어서, 직접 누르는 순서를 안내 창으로 보여 준다. */
+const Install = (() => {
+  const HIDE_KEY = 'nyam-mukbang.install-hide', HIDE_DAYS = 30;
+  let top = false; try { top = window.self === window.top; } catch (e) {}
+  const can = top && !window.claude && window.isSecureContext && /^https?:$/.test(location.protocol);
+  const ua = navigator.userAgent || '';
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|BAND\//i.test(ua);   // 다른 앱 안에서 연 화면
+  const otherIOS = /CriOS|FxiOS|EdgiOS|Whale/.test(ua);   // 아이폰의 크롬 등
+  const mq = q => { try { return matchMedia(q).matches; } catch (e) { return false; } };
+  const installed = () => mq('(display-mode: standalone)') || mq('(display-mode: fullscreen)') || navigator.standalone === true;
+  let deferred = null;   // 크롬이 건네준 설치 창 (한 번만 쓸 수 있다)
+  let closed = false; try { closed = Date.now() - Number(localStorage.getItem(HIDE_KEY) || 0) < HIDE_DAYS * 864e5; } catch (e) {}
+  const available = () => can && !installed() && (!!deferred || ios);
+  function render(){
+    const bar = $('#ib'), show = available() && !closed, was = !bar.hidden;
+    if (show && !bar.dataset.ready) { $('#ib-icon').src = 'icons/icon-192.png'; bar.dataset.ready = '1'; }
+    bar.hidden = !show; document.body.classList.toggle('has-ib', show);
+    $('#row-install').hidden = !available();
+    if (was !== show) dispatchEvent(new Event('resize'));   // 화면이 밀렸으니 튜토리얼 표시 자리를 다시 잡게 한다
+  }
+  async function go(){
+    if (deferred) {
+      const ev = deferred;
+      try { await ev.prompt(); } catch (e) { return; }   // 창을 못 띄웠으면 그대로 둔다 (다시 누를 수 있게)
+      let r = null; try { r = await ev.userChoice; } catch (e) {}
+      if (deferred === ev) deferred = null;              // 한 번 쓴 창은 다시 못 쓴다. 취소했으면 크롬이 새 창을 다시 건네준다
+      if (r && r.outcome === 'accepted') toast('설치했어요! 홈 화면에서 열어요');
+      render();
+    } else if (ios) {
+      $('#ios-safari').hidden = !inApp;
+      $('#ios-where').textContent = otherIOS ? '주소창 옆이나 점 세 개(•••) 안에 있어요.' : '화면 아래에 있어요. 안 보이면 점 세 개(•••)를 먼저 눌러요.';
+      openM('m-ios');
+    }
+  }
+  function hide(){ closed = true; try { localStorage.setItem(HIDE_KEY, String(Date.now())); } catch (e) {} render(); }
+  if (can) {
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; render(); });
+    addEventListener('appinstalled', () => { deferred = null; render(); });
+  }
+  return { render, go, hide };
+})();
+
 /* ================= 버튼 동작 ================= */
 const ACT = {
   sugg(el){ Snd.pop(); $('#in-name').value = el.textContent; $('#name-err').textContent = ''; },
@@ -1980,6 +2083,9 @@ const ACT = {
     Snd.back(); leaveGame(); openAuth(); toast('로그아웃했어요');
   },
   'help-close'(){ Snd.back(); closeM('m-help'); },
+  install(){ Snd.pop(); closeM('m-help'); Install.go(); },
+  'install-hide'(){ Snd.back(); Install.hide(); },
+  'ios-close'(){ Snd.back(); closeM('m-ios'); },
   'tut-again'(){ Snd.pop(); closeM('m-help'); startTut(); },
   reset(el){
     if (!el.dataset.sure) { Snd.no(); el.dataset.sure = '1'; el.textContent = '정말요? 한 번 더 누르면 모두 지워져요'; return; }
@@ -2073,6 +2179,7 @@ async function startOnline(){
 function start(data){
   $('#lv-phone').innerHTML = $('#btn-phone').innerHTML;
   $('#lv-tang').innerHTML = $('#btn-tang').innerHTML;
+  Install.render();
   if (Acct.on()) { startOnline(); return; }
   load(data); enter();
 }
