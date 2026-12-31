@@ -446,6 +446,23 @@ function mkBite(it, piece){
 
 /* ================= 주인공 ================= */
 const HR = .36;   // 머리 크기
+const ARM = .52;  // 위팔, 아래팔 길이
+const UP = v3(0, 1, 0), _d = v3(), _e = v3(), _p = v3();
+function setRod(m, A, B, r){
+  _d.subVectors(B, A); const len = _d.length();
+  m.position.copy(A).addScaledVector(_d, .5);
+  m.quaternion.setFromUnitVectors(UP, _d.normalize());
+  m.scale.y = (len + 2 * r) / (ARM + 2 * r);
+}
+// 손목이 W(몸 기준 자리)에 오도록 팔꿈치를 구부린다. 조금 모자라면 팔이 살짝 늘어난다
+function poseArm(a, W){
+  _d.subVectors(W, a.S); const d = Math.max(.05, _d.length()); _d.normalize();
+  const l = Math.max(ARM, d / 2 * 1.002), h = Math.sqrt(Math.max(0, l * l - d * d / 4));
+  _p.set(a.s * .8, -.45, -.5); _p.addScaledVector(_d, -_p.dot(_d)).normalize();   // 팔꿈치는 바깥·아래·뒤쪽으로
+  _e.copy(a.S).addScaledVector(_d, d / 2).addScaledVector(_p, h);
+  setRod(a.up, a.S, _e, .088); setRod(a.fo, _e, W, .064);
+  a.hand.position.copy(W); a.hand.quaternion.copy(a.fo.quaternion);
+}
 function buildPerson(av){
   const skinC = SKINS[av.skin] || SKINS[0], hairC = HAIRC[av.hairColor] || HAIRC[0], shirtC = SHIRTS[av.shirt] || SHIRTS[0];
   const skin = own(new T.MeshPhysicalMaterial({ color: skinC, roughness: .6, sheen: .5, sheenColor: 0xFF9C8A, sheenRoughness: .5 }));
@@ -459,10 +476,14 @@ function buildPerson(av){
   root.add(mesh(new T.TorusGeometry(.112, .022, 8, 28), shirt, { p: [0, .655, 0], r: [PI / 2, 0, 0], s: [1, .8, 1] }));
   root.add(mesh(new T.CylinderGeometry(.1, .11, .2, 20), skin, { p: [0, .72, 0] }));
   // 팔: 어깨 → 팔꿈치 → 식탁 위에 올린 손
-  [-1, 1].forEach(s => {
-    const S = v3(s * .33, .5, 0), E = v3(s * .52, .15, .2), W = v3(s * .38, .075, .5);
-    root.add(rod(S, E, .088, shirt)); root.add(rod(E, W, .064, skin));
-    root.add(mesh(sph(), skin, { p: [s * .36, .07, .56], s: [.082, .06, .095] }));
+  const arms = [-1, 1].map(s => {
+    const up = mesh(new T.CapsuleGeometry(.088, ARM, 6, 14), shirt), fo = mesh(new T.CapsuleGeometry(.064, ARM, 6, 14), skin);
+    // 손: 손바닥과 엄지 (팔뚝이 뻗은 쪽이 y)
+    const hand = grp(mesh(sph(), skin, { p: [0, .06, 0], s: [.07, .088, .05] }), mesh(sph(), skin, { p: [-s * .058, .045, .022], s: [.026, .05, .026], r: [0, 0, -s * .5] }));
+    root.add(up, fo, hand);
+    const a = { s, S: v3(s * .33, .5, 0), rest: v3(s * .37, .085, .47), cur: v3(s * .37, .085, .47), up, fo, hand };
+    poseArm(a, a.cur);
+    return a;
   });
   // 머리
   const head = new T.Group(); head.position.set(0, 1.07, .02); root.add(head);
@@ -562,7 +583,7 @@ function buildPerson(av){
       head.add(mesh(sph(), ink, { p: [-.2, mp.y - .02, mp.z + .05], s: .03 })); break;
     }
   }
-  root.userData = { head, eyesOpen, eyesHappy, cheeks, smile, open, chew, anchor, body };
+  root.userData = { head, eyesOpen, eyesHappy, cheeks, smile, open, chew, anchor, body, arms };
   return root;
 }
 
@@ -798,18 +819,20 @@ function mouthXY(){ if (!person) return { x: W / 2, y: H * .4 }; person.updateWo
 
 /* ---- 한입 먹기: 조각이 음식에서 입으로 날아간다 ---- */
 function bite(it, piece){
-  const dur = 430;
+  const reach = 190, dur = 440;   // 손 뻗기 → 입으로 가져가기
   try {
-    const e = items.get(it.id), from = e ? v3(e.obj.position.x, (e.obj.userData.top || .25) * .8, FZ) : v3(0, .25, FZ);
-    const m = mkBite(it, piece); m.position.copy(from); scene.add(m);
+    const e = items.get(it.id), from = e ? v3(e.obj.position.x * .93, (e.obj.userData.top || .25) * .8, FZ - .1) : v3(0, .25, FZ - .1);
+    const m = mkBite(it, piece); m.position.copy(from); m.visible = false; scene.add(m);
     lookX = clamp(from.x, -1, 1);
-    flights.push({ m, from, t0: performance.now(), dur });
+    // 왼쪽 음식은 왼손, 나머지는 오른손. 라면·마라탕은 젓가락 끝을 잡는다
+    const side = from.x < -.3 ? 0 : 1, s = side ? 1 : -1, chop = it.kind === 'ramen' || it.kind === 'mala';
+    flights.push({ m, from, t0: performance.now(), reach, dur, side, sx: chop && s < 0 ? -1 : 1, off: chop ? v3(s * .31, .4, .11) : v3(s * .045, -.075, .05) });
   } catch (err) {}
-  return new Promise(res => setTimeout(res, dur));
+  return new Promise(res => setTimeout(res, reach + dur));
 }
 
 /* ---- 매 장면 ---- */
-const q = v3();
+const q = v3(), goals = [v3(), v3()], armGoal = [null, null];
 let frame = 0, raf = 0;
 function tick(now){
   raf = requestAnimationFrame(tick);
@@ -817,7 +840,7 @@ function tick(now){
   try { draw(now); } catch (e) {}
 }
 function draw(now){
-  const busy = flights.length || leaving.length || mouth !== 'smile' || Array.from(items.values()).some(e => e.drop || Math.abs(e.obj.position.x - SX[e.slot]) > .002);
+  const busy = flights.length || leaving.length || mouth !== 'smile' || (person && (Math.abs(person.rotation.x) > .002 || person.userData.arms.some(a => a.cur.distanceToSquared(a.rest) > 1e-5))) || Array.from(items.values()).some(e => e.drop || Math.abs(e.obj.position.x - SX[e.slot]) > .002);
   if (!busy && (frame++ & 1)) return;   // 가만히 있을 때는 절반만 그려서 배터리를 아낀다
   const t = now;
   // 주인공: 숨쉬기, 눈 깜빡임, 씹기
@@ -842,11 +865,32 @@ function draw(now){
   for (let i = leaving.length - 1; i >= 0; i--) { const e = leaving[i], k = (t - e.out) / 260; if (k >= 1) { scene.remove(e.obj); dispose(e.obj); leaving.splice(i, 1); } else { e.obj.scale.setScalar(1 - ease(k)); e.obj.position.y = -ease(k) * .02; if (e.obj.userData.sync) e.obj.userData.sync(); } }
   // 날아가는 한입
   if (flights.length && person) { person.updateWorldMatrix(true, true); person.userData.anchor.getWorldPosition(mouthW); }
+  armGoal[0] = armGoal[1] = null; let leanX = 0, leanZ = 0;
   for (let i = flights.length - 1; i >= 0; i--) {
-    const f = flights[i], k = clamp((t - f.t0) / f.dur, 0, 1), e = ease(k);
-    if (k >= 1) { scene.remove(f.m); dispose(f.m); flights.splice(i, 1); continue; }
-    q.copy(f.from).lerp(mouthW, e); q.y += Math.sin(e * PI) * .32; q.z += Math.sin(e * PI) * .12;
-    f.m.position.copy(q); f.m.scale.setScalar(lerp(1, .5, Math.max(0, (k - .6) / .4)));
+    const f = flights[i], el = t - f.t0;
+    if (el >= f.reach + f.dur) { scene.remove(f.m); dispose(f.m); flights.splice(i, 1); continue; }
+    if (!person) { f.m.visible = false; continue; }
+    const g = goals[f.side];
+    if (el < f.reach) {   // 손이 음식 쪽으로 간다
+      const k = ease(el / f.reach);
+      g.copy(person.userData.arms[f.side].rest); person.localToWorld(g); q.copy(f.from).add(f.off); g.lerp(q, k);
+      f.m.visible = false; leanX = .2 * k; leanZ = -f.from.x * .09 * k;
+    } else {              // 집은 조각을 입으로 가져간다
+      const k = (el - f.reach) / f.dur, e = ease(k), sc = lerp(1, .55, Math.max(0, (k - .6) / .4));
+      q.copy(f.from).lerp(mouthW, e); q.y += Math.sin(e * PI) * .26; q.z += Math.sin(e * PI) * .1;
+      f.m.visible = true; f.m.position.copy(q); f.m.scale.set(f.sx * sc, sc, sc);
+      g.copy(q).addScaledVector(f.off, sc); leanX = .2 * (1 - e); leanZ = -f.from.x * .09 * (1 - e);
+    }
+    armGoal[f.side] = g;
+  }
+  // 몸을 살짝 숙이고, 팔을 움직인다 (할 일이 없는 손은 식탁 위 제자리로 돌아간다)
+  if (person) {
+    person.rotation.x = lerp(person.rotation.x, leanX, .3); person.rotation.z = lerp(person.rotation.z, leanZ, .3);
+    person.updateMatrixWorld(true);
+    person.userData.arms.forEach((a, i) => {
+      if (armGoal[i]) a.cur.copy(person.worldToLocal(q.copy(armGoal[i]))); else a.cur.lerp(a.rest, .16);
+      poseArm(a, a.cur);
+    });
   }
   // 방: 방송 중이면 전구가 반짝인다
   if (state.live) room.micLed.material.emissiveIntensity = 2 + Math.sin(t * .006) * 1.2;
