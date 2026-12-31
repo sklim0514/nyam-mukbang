@@ -539,7 +539,7 @@ function buildPerson(av){
       break;
     case 3: { // 짧은 머리
       const cone = new T.ConeGeometry(.075, .17, 10);
-      for (let i = 0; i < 7; i++) { const a = lerp(-.95, .95, i / 6), p = on(a, .56, 1.03); const m = mesh(cone, hair, { p: p.toArray() }); m.quaternion.setFromUnitVectors(v3(0, 1, 0), v3(Math.sin(a) * .35, -1, Math.cos(a) * .4).normalize()); head.add(m); }
+      head.add(band(.95, .26, .085));   // 매끈하고 짧은 앞머리
       for (let i = 0; i < 4; i++) { const a = i * 1.7 + .4, p = v3(Math.sin(a) * .12, HR * .98, Math.cos(a) * .1 - .05); const m = mesh(cone, hair, { p: p.toArray() }); m.quaternion.setFromUnitVectors(v3(0, 1, 0), v3(Math.sin(a) * .5, 1, -.3).normalize()); head.add(m); }
       break;
     }
