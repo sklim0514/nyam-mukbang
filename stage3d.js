@@ -362,6 +362,8 @@ function mkHotdog(it){
   };
   g.userData.sync = () => { dog.updateWorldMatrix(true, false); wp.copy(lp).applyMatrix4(dog.matrixWorld); };
   g.userData.top = .24;
+  // 막대를 잡고 통째로 들어서 먹는다
+  g.userData.hold = { part: dog, k: 1, grip: v3(DOG_END + .1, 0, 0), axis: v3(-1, 0, 0), tip: (b, max) => v3(lerp(.2, -DOG_END, b / max), 0, 0), holdD: [-.25, 1, .1], holdG: [.52, .16, .15], biteD: [-.6, .55, -.55], cheese: v === 'cheese' ? cut : null };
   return g;
 }
 function dogChunk(v){
@@ -407,6 +409,8 @@ function mkTang(it, o){
   g.add(sk);
   g.userData.setBites = b => parts.forEach((m, i) => { m.visible = i < b; });
   g.userData.top = .55;
+  // 꼬치째 들어서 맨 위 과일부터 먹는다
+  if (!o.flat) g.userData.hold = { part: sk, k, grip: v3(0, .1, 0), axis: v3(0, 1, 0), tip: b => v3(0, HANDLE + (Math.max(b, 1) - .5) * STEP, 0), holdD: [-.12, 1, .05], holdG: [.56, .2, .15], biteD: [-.6, .62, -.5] };
   return g;
 }
 
@@ -662,9 +666,13 @@ const room = { neon: null, neonG: null, neonTex: null, shelf: null, ring: null, 
   const btn = mesh(new T.CapsuleGeometry(.05, .1, 6, 16), silver, { p: [0, .03, .03], r: [0, 0, PI / 2], s: [1, 1, .4] });
   const tri = mesh(new T.CylinderGeometry(.03, .03, .012, 3), new T.MeshStandardMaterial({ color: 0x55526A, roughness: .6 }), { p: [0, .03, .052], r: [PI / 2, 0, 0], order: 'ZXY' });
   tri.rotation.set(PI / 2, -PI / 2, 0);
-  aw.add(btn, tri, mesh(new T.BoxGeometry(.16, .035, .008), silver, { p: [0, -.11, .02] }));
+  const prize = grp(btn, tri, mesh(new T.BoxGeometry(.16, .035, .008), silver, { p: [0, -.11, .02] }));
+  const lockM = new T.MeshStandardMaterial({ color: 0xA9A5BC, roughness: .35, metalness: .6 });
+  const lock = grp(mesh(new T.BoxGeometry(.15, .12, .04), lockM, { p: [0, -.03, .035] }), mesh(new T.TorusGeometry(.045, .014, 8, 22, PI), lockM, { p: [0, .03, .035] }),
+    mesh(sph(), std('ink', { color: 0x2B2140, roughness: .2 }), { p: [0, -.02, .056], s: [.016, .016, .006], cast: false }), mesh(new T.BoxGeometry(.012, .04, .006), std('ink', { color: 0x2B2140, roughness: .2 }), { p: [0, -.045, .056], cast: false }));
+  prize.visible = false; aw.add(prize, lock);
   aw.position.set(-1.79, 1.005 + .2, -2.3); aw.rotation.x = -.14; shelf.add(aw);
-  room.award = { g: aw, silver, tri };
+  room.award = { g: aw, silver, tri, prize, lock };
   // 채널 이름 네온사인
   const nc = document.createElement('canvas'); nc.width = 1024; nc.height = 300;
   room.neonTex = new T.CanvasTexture(nc); room.neonTex.colorSpace = T.SRGBColorSpace; room.neonTex.anisotropy = 4;
@@ -705,6 +713,81 @@ function drawNeon(text, live){
   g.shadowBlur = 0; room.neonTex.needsUpdate = true;
 }
 
+/* ---- 인테리어: 방을 꾸미는 물건 ---- */
+const mat = (color, o) => new T.MeshStandardMaterial(Object.assign({ color, roughness: .7 }, o));
+const DECO = {
+  frame(){   // 그림 액자 두 개
+    const wood = mat(0xF6E7C8, { roughness: .5 });
+    const pic = (w, h, draw) => grp(mesh(new T.BoxGeometry(w + .06, h + .06, .03), wood), mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tex(128, 128, draw), roughness: .9 }), { p: [0, 0, .017], cast: false }));
+    const a = pic(.3, .38, (c, w, h) => { c.fillStyle = '#FFE9A8'; c.fillRect(0, 0, w, h); c.fillStyle = '#FF6F9C'; c.beginPath(); c.arc(47, 52, 20, 0, TAU); c.arc(81, 52, 20, 0, TAU); c.fill(); c.beginPath(); c.moveTo(29, 61); c.lineTo(99, 61); c.lineTo(64, 104); c.fill(); });
+    const b = pic(.27, .27, (c, w, h) => { c.fillStyle = '#BFE6FF'; c.fillRect(0, 0, w, h); c.fillStyle = '#F2B24A'; c.beginPath(); c.arc(64, 66, 44, 0, TAU); c.fill(); c.fillStyle = '#FFE08A'; c.beginPath(); c.arc(64, 66, 36, 0, TAU); c.fill(); c.fillStyle = '#D8362B'; [[50, 52], [80, 58], [60, 82], [84, 84], [44, 74]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 8, 0, TAU); c.fill(); }); });
+    a.position.set(-.22, 0, 0); a.rotation.z = .04; b.position.set(.24, .1, 0); b.rotation.z = -.05;
+    return grp(a, b);
+  },
+  vase(){    // 꽃병
+    const g = new T.Group(), green = mat(0x4FA548), cols = [0xFF8FB3, 0xFFFFFF, 0xFFB03A];
+    g.add(mesh(lathe([[0, 0], [.05, 0], [.078, .06], [.064, .14], [.036, .19], [.046, .225], [.036, .225], [.028, .19], [0, .19]], 28), new T.MeshPhysicalMaterial({ color: 0x8EC5F2, roughness: .2, clearcoat: .8, side: T.DoubleSide })));
+    [[-.07, .44, 0], [.01, .52, -.02], [.08, .41, .02]].forEach((p, i) => {
+      g.add(rod(v3(0, .2, 0), v3(p[0], p[1], p[2]), .007, green));
+      const f = new T.Group(), pm = mat(cols[i], { roughness: .5 });
+      for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; f.add(mesh(sph(), pm, { p: [Math.cos(a) * .034, Math.sin(a) * .034, 0], s: [.024, .024, .012] })); }
+      f.add(mesh(sph(), mat(0xFFD23F), { s: .02, p: [0, 0, .006] })); f.position.set(p[0], p[1], p[2] + .01); g.add(f);
+    });
+    return g;
+  },
+  lamp(){    // 달 무드등 (작은 받침 위)
+    const g = new T.Group();
+    g.add(mesh(new T.BoxGeometry(.4, .03, .2), mat(0xE9C590, { roughness: .6 })));
+    g.add(mesh(new T.CylinderGeometry(.06, .075, .04, 20), mat(0x8A6A4A), { p: [0, .035, 0] }));
+    g.add(mesh(sph(), new T.MeshStandardMaterial({ color: 0xFFF3C4, emissive: 0xFFD66B, emissiveIntensity: 1.5, roughness: .6, bumpMap: bumpTex(), bumpScale: .6 }), { p: [0, .18, 0], s: .14, cast: false }));
+    return g;
+  },
+  cat(){     // 고양이 인형
+    const g = new T.Group(), fur = new T.MeshPhysicalMaterial({ color: 0xFFF6EA, roughness: .95, sheen: 1, sheenColor: 0xffffff, sheenRoughness: .6 }), or = new T.MeshPhysicalMaterial({ color: 0xF2A24A, roughness: .95, sheen: 1, sheenRoughness: .6 }), ink = std('ink', { color: 0x2B2140, roughness: .2 });
+    g.add(mesh(sph(), fur, { p: [0, .12, 0], s: [.115, .13, .1] })); g.add(mesh(sph(), fur, { p: [0, .3, .02], s: [.105, .095, .095] }));
+    [-1, 1].forEach(k => { g.add(mesh(new T.ConeGeometry(.036, .07, 4), k < 0 ? or : fur, { p: [k * .062, .39, .02], r: [0, PI / 4, -k * .25] })); g.add(mesh(sph(), ink, { p: [k * .04, .31, .108], s: .012, cast: false })); g.add(mesh(sph(), fur, { p: [k * .055, .03, .08], s: [.036, .03, .045] })); });
+    g.add(mesh(sph(), mat(0xFF8FB3), { p: [0, .285, .112], s: [.012, .009, .008], cast: false }));
+    g.add(mesh(sph(), or, { p: [.05, .345, .03], s: [.06, .05, .07] }));
+    g.add(rod(v3(.09, .04, -.03), v3(.19, .17, -.05), .022, or));
+    return g;
+  },
+  plant(){   // 큰 화분
+    const g = new T.Group(), leaf = mat(0x3FA35A, { roughness: .5 }), stem = mat(0x6B8F4E), r = rng(31);
+    g.add(mesh(new T.CylinderGeometry(.19, .13, .3, 24), new T.MeshPhysicalMaterial({ color: 0xF6F3EC, roughness: .3, clearcoat: .5 }), { p: [0, .15, 0] }));
+    g.add(mesh(new T.CylinderGeometry(.17, .17, .02, 24), mat(0x5A4030, { roughness: .95 }), { p: [0, .295, 0] }));
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU + r() * .4, h = .6 + r() * .6, out = .14 + r() * .2, tip = v3(Math.cos(a) * out, .3 + h, Math.sin(a) * out * .6);
+      g.add(rod(v3(0, .3, 0), tip, .012, stem));
+      g.add(mesh(sph(), leaf, { p: [tip.x * 1.15, tip.y + .05, tip.z * 1.15], s: [.11, .17, .03], r: [Math.sin(a) * .5, -a + PI / 2, Math.cos(a) * -.5] }));
+    }
+    return g;
+  },
+  led(){     // LED 조명 (가게 그림용: 조명 띠)
+    const g = new T.Group(), cols = [0xFF5FA8, 0xFFC531, 0x4FC38A, 0x4D9DE0, 0xB56BE0];
+    g.add(mesh(new T.BoxGeometry(.62, .03, .05), mat(0x2B2140, { roughness: .5 })));
+    cols.forEach((c, i) => g.add(mesh(sph(), new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: .4 }), { p: [(i - 2) * .13, .04, 0], s: .045, cast: false })));
+    return g;
+  }
+};
+const decoL = new T.Group(), decoR = new T.Group(), decoOn = {};
+scene.add(decoL, decoR);
+const DECO_AT = {
+  frame(){ const g = DECO.frame(); g.position.set(1.3, .4, -2.37); decoR.add(g); return g; },
+  vase(){ const g = DECO.vase(); g.position.set(-1.55, 0, -.34); decoL.add(g); return g; },
+  lamp(){ const g = DECO.lamp(); g.position.set(-1.15, .28, -2.27); decoL.add(g); return g; },
+  cat(){ const g = DECO.cat(); g.position.set(1.66, 0, -.3); g.rotation.y = -.35; decoR.add(g); return g; },
+  plant(){ const g = DECO.plant(); g.position.set(-1.97, -.8, -2.05); decoL.add(g); return g; },
+  led(){     // 벽 아래쪽이 분홍빛으로 물든다
+    const t = tex(8, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(180,107,224,0)'); gr.addColorStop(.45, 'rgba(214,100,214,.28)'); gr.addColorStop(1, 'rgba(255,95,168,.75)'); c.clearRect(0, 0, w, h); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+    const g = mesh(new T.PlaneGeometry(18, 2.6), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }), { p: [0, .35, -2.39], cast: false, recv: false });
+    scene.add(g); return g;
+  }
+};
+function setDeco(ids){
+  const want = new Set(ids || []);
+  Object.keys(DECO_AT).forEach(id => { if (want.has(id) && !decoOn[id]) decoOn[id] = DECO_AT[id](); if (decoOn[id]) decoOn[id].visible = want.has(id); });
+}
+
 /* ---- 주인공과 식탁 위 ---- */
 let person = null, mouth = 'smile', lookX = 0, chewT0 = 0;
 const state = { name: '내 채널', live: false, av: null };
@@ -728,6 +811,7 @@ function setName(text){
 function loadNeonFont(text){ if (document.fonts && document.fonts.load) document.fonts.load('80px "Bagel Fat One"', text).then(() => { if (state.name === text) drawNeon(text, state.live); }).catch(() => {}); }
 function setLive(on){
   if (on === state.live) return; state.live = on;
+  if (!on) { putDown(0); putDown(1); }
   drawNeon(state.name, on);
   room.ring.emissiveIntensity = on ? 3.2 : .12; room.ringLight.intensity = on ? 9 : 0;
   room.micLed.material.emissiveIntensity = on ? 3 : 0;
@@ -735,6 +819,7 @@ function setLive(on){
 }
 function setSilver(on){
   const a = room.award; if (!a) return;
+  a.prize.visible = !!on; a.lock.visible = !on;
   a.silver.color.set(on ? 0xE9EDF3 : 0x8C8A96); a.silver.metalness = on ? 1 : 0; a.silver.roughness = on ? .2 : .8;
   a.tri.material.color.set(on ? 0xffffff : 0x55526A);
 }
@@ -743,21 +828,53 @@ const items = new Map();   // 음식 id → { obj, sig, slot, x, drop, out }
 const ghosts = SX.map(x => { const p = plate(); p.position.set(x, 0, FZ); scene.add(p); return p; });
 const leaving = [], flights = [];
 const sigOf = it => JSON.stringify([it.kind, it.variant, it.fruits, it.tops, it.level, it.ings]);
+function showBites(e, b){ e.want = null; e.shown = b; if (e.obj.userData.setBites) e.obj.userData.setBites(b, e.max); }
+
+/* ---- 손에 든 음식 (탕후루 꼬치, 핫도그): 한번 들면 내려놓지 않고 계속 들고 먹는다 ---- */
+const hold = [null, null], putting = [], fading = [], strands = [];
+const Qh = new T.Quaternion(), Qm = new T.Quaternion(), Ph = v3(), Pm = v3(), dv = v3(), cutW = v3(), midW = v3();
+const holdOf = e => hold[0] && hold[0].e === e ? 0 : hold[1] && hold[1].e === e ? 1 : -1;
+function putDown(side){   // 다른 음식을 집으려고, 들고 있던 것을 제자리에 내려놓는다
+  const H = hold[side]; if (!H) return; hold[side] = null; H.e.biting = false;
+  if (H.phase !== 'reach') putting.push({ H, t0: performance.now(), P: H.part.position.clone(), Q: H.part.quaternion.clone() });
+}
+function settle(H){ const h = H.h; H.e.obj.add(H.part); H.part.position.copy(h.homeP); H.part.quaternion.copy(h.homeQ); H.part.scale.setScalar(h.k); }
+function forget(e){       // 음식이 통째로 바뀔 때: 들고 있던 것도 치운다
+  [0, 1].forEach(i => { const H = hold[i]; if (H && H.e === e) { hold[i] = null; if (H.phase !== 'reach') { scene.remove(H.part); dispose(H.part); } } });
+  for (let i = putting.length - 1; i >= 0; i--) if (putting[i].H.e === e) { scene.remove(putting[i].H.part); dispose(putting[i].H.part); putting.splice(i, 1); }
+}
+function letGo(e, now){   // 다 먹었을 때: 손에 든 빈 꼬치가 작아지며 사라진다
+  const i = holdOf(e);
+  if (i >= 0) { const H = hold[i]; hold[i] = null; if (H.phase !== 'reach') fading.push({ part: H.part, k: H.h.k, t0: now }); }
+  for (let j = putting.length - 1; j >= 0; j--) if (putting[j].H.e === e) { fading.push({ part: putting[j].H.part, k: putting[j].H.h.k, t0: now }); putting.splice(j, 1); }
+}
+function placeRod(m, A, B, r){ _d.subVectors(B, A); const len = Math.max(1e-4, _d.length()); m.position.copy(A).addScaledVector(_d, .5); m.quaternion.setFromUnitVectors(UP, _d.normalize()); m.scale.set(r, len, r); m.visible = true; }
+function cheesePull(k){   // 치즈가 입과 핫도그 사이에서 쭉 늘어났다가 끊어진다
+  if (!strands.length) for (let i = 0; i < 4; i++) { const m = mesh(geoOf('unitCyl', () => new T.CylinderGeometry(1, 1, 1, 8)), phy('melt', { color: 0xFFDD66, roughness: .3, clearcoat: .5 }), { cast: false }); m.visible = false; scene.add(m); strands.push(m); }
+  const r = lerp(.02, .004, k);
+  for (let j = 0; j < 2; j++) {
+    const dx = (j ? .013 : -.013);
+    q.copy(cutW); q.x += dx * .6; Pm.copy(mouthW); Pm.x += dx; Pm.z += .02;
+    midW.copy(q).lerp(Pm, .5); midW.y -= .035 + k * .09 + j * .02;
+    placeRod(strands[j * 2], q, midW, r); placeRod(strands[j * 2 + 1], midW, Pm, r);
+  }
+}
 function setTable(table, dropId){
   const now = performance.now(), seen = new Set();
   table.forEach((it, i) => {
     seen.add(it.id);
     let e = items.get(it.id);
-    if (e && e.sig !== sigOf(it)) { scene.remove(e.obj); dispose(e.obj); items.delete(it.id); e = null; }
+    if (e && e.sig !== sigOf(it)) { forget(e); scene.remove(e.obj); dispose(e.obj); items.delete(it.id); e = null; }
     if (!e) {
       const obj = mkFood(it, {}); obj.position.set(SX[i], 0, FZ); scene.add(obj);
       e = { obj, sig: sigOf(it), slot: i, drop: it.id === dropId ? now : 0, max: maxOf(it) };
       items.set(it.id, e);
     }
     e.slot = i;
-    if (e.obj.userData.setBites) e.obj.userData.setBites(it.bites == null ? e.max : it.bites, e.max);
+    const b = it.bites == null ? e.max : it.bites;
+    if (e.obj.userData.hold && e.shown != null && b < e.shown) e.want = b; else showBites(e, b);
   });
-  items.forEach((e, id) => { if (!seen.has(id)) { items.delete(id); e.out = now; leaving.push(e); } });
+  items.forEach((e, id) => { if (!seen.has(id)) { items.delete(id); e.out = now; leaving.push(e); letGo(e, now); } });
   ghosts.forEach((p, i) => { p.visible = i >= table.length; });
   layoutDOM();
 }
@@ -791,6 +908,7 @@ function fit(){
   const halfW = tmp.x > .01 ? 1 / tmp.x : 3;   // 벽에서 화면 끝까지의 거리
   room.shelf.position.x = 1.42 - clamp(halfW - .74, 1.12, 1.42);
   room.neonG.position.x = clamp(halfW - .78, 1.08, 1.33);
+  decoL.position.x = room.shelf.position.x; decoR.position.x = room.neonG.position.x - 1.33;
   layoutDOM();
 }
 const toPx = p => { tmp.copy(p).project(camera); return { x: (tmp.x + 1) / 2 * W, y: (1 - tmp.y) / 2 * H }; };
@@ -822,10 +940,27 @@ function bite(it, piece){
   const reach = 190, dur = 440;   // 손 뻗기 → 입으로 가져가기
   try {
     const e = items.get(it.id), from = e ? v3(e.obj.position.x * .93, (e.obj.userData.top || .25) * .8, FZ - .1) : v3(0, .25, FZ - .1);
-    const m = mkBite(it, piece); m.position.copy(from); m.visible = false; scene.add(m);
-    lookX = clamp(from.x, -1, 1);
     // 왼쪽 음식은 왼손, 나머지는 오른손. 라면·마라탕은 젓가락 끝을 잡는다
     const side = from.x < -.3 ? 0 : 1, s = side ? 1 : -1, chop = it.kind === 'ramen' || it.kind === 'mala';
+    const h = e && e.obj.userData.hold;
+    if (h) {   // 탕후루·핫도그: 통째로 들어서 먹고, 먹은 뒤에도 계속 들고 있는다
+      const now = performance.now();
+      let i = holdOf(e), H = i >= 0 ? hold[i] : null, total = 380;
+      if (!H) {
+        i = side; putDown(i);
+        const j = putting.findIndex(p => p.H.e === e);
+        if (j >= 0) { H = putting[j].H; putting.splice(j, 1); }   // 내려놓던 것을 다시 집는다
+        else { if (!h.homeP) { h.homeP = h.part.position.clone(); h.homeQ = h.part.quaternion.clone(); } H = { e, h, part: h.part, phase: 'reach', A: { P: v3(), Q: new T.Quaternion() } }; total = 190 + 440; }
+        hold[i] = H;
+      }
+      if (H.phase !== 'reach') { H.A.P.copy(H.part.position); H.A.Q.copy(H.part.quaternion); H.phase = 'toMouth'; H.dur = 380; }
+      H.t0 = now; H.pre = e.shown == null ? e.max : e.shown; e.biting = true;
+      lookX = i ? .3 : -.3;
+      return new Promise(res => setTimeout(res, total));
+    }
+    putDown(side);
+    const m = mkBite(it, piece); m.position.copy(from); m.visible = false; scene.add(m);
+    lookX = clamp(from.x, -1, 1);
     flights.push({ m, from, t0: performance.now(), reach, dur, side, sx: chop && s < 0 ? -1 : 1, off: chop ? v3(s * .31, .4, .11) : v3(s * .045, -.075, .05) });
   } catch (err) {}
   return new Promise(res => setTimeout(res, reach + dur));
@@ -840,7 +975,7 @@ function tick(now){
   try { draw(now); } catch (e) {}
 }
 function draw(now){
-  const busy = flights.length || leaving.length || mouth !== 'smile' || (person && (Math.abs(person.rotation.x) > .002 || person.userData.arms.some(a => a.cur.distanceToSquared(a.rest) > 1e-5))) || Array.from(items.values()).some(e => e.drop || Math.abs(e.obj.position.x - SX[e.slot]) > .002);
+  const busy = flights.length || leaving.length || hold[0] || hold[1] || putting.length || fading.length || mouth !== 'smile' || (person && (Math.abs(person.rotation.x) > .002 || person.userData.arms.some(a => a.cur.distanceToSquared(a.rest) > 1e-5))) || Array.from(items.values()).some(e => e.drop || Math.abs(e.obj.position.x - SX[e.slot]) > .002);
   if (!busy && (frame++ & 1)) return;   // 가만히 있을 때는 절반만 그려서 배터리를 아낀다
   const t = now;
   // 주인공: 숨쉬기, 눈 깜빡임, 씹기
@@ -860,11 +995,12 @@ function draw(now){
     const o = e.obj; o.position.x = lerp(o.position.x, SX[e.slot], .2);
     if (e.drop) { const k = (t - e.drop) / 520; if (k >= 1) { e.drop = 0; o.position.y = 0; o.scale.set(1, 1, 1); } else { const f = 1 - Math.pow(1 - k, 3), bounce = Math.sin(clamp((k - .62) / .38, 0, 1) * PI) * .06; o.position.y = (1 - f) * 1.5 + bounce; o.scale.set(1, 1 - Math.sin(clamp((k - .55) / .2, 0, 1) * PI) * .1, 1); } }
     if (o.userData.tick) o.userData.tick(t);
+    if (e.want != null && !e.biting) showBites(e, e.want);
     if (o.userData.sync) o.userData.sync();
   });
   for (let i = leaving.length - 1; i >= 0; i--) { const e = leaving[i], k = (t - e.out) / 260; if (k >= 1) { scene.remove(e.obj); dispose(e.obj); leaving.splice(i, 1); } else { e.obj.scale.setScalar(1 - ease(k)); e.obj.position.y = -ease(k) * .02; if (e.obj.userData.sync) e.obj.userData.sync(); } }
   // 날아가는 한입
-  if (flights.length && person) { person.updateWorldMatrix(true, true); person.userData.anchor.getWorldPosition(mouthW); }
+  if ((flights.length || hold[0] || hold[1]) && person) { person.updateWorldMatrix(true, true); person.userData.anchor.getWorldPosition(mouthW); }
   armGoal[0] = armGoal[1] = null; let leanX = 0, leanZ = 0;
   for (let i = flights.length - 1; i >= 0; i--) {
     const f = flights[i], el = t - f.t0;
@@ -883,6 +1019,50 @@ function draw(now){
     }
     armGoal[f.side] = g;
   }
+  // 손에 든 꼬치·핫도그
+  strands.forEach(m => { m.visible = false; });
+  hold.forEach((H, side) => {
+    if (!H || !person) return;
+    const h = H.h, s = side ? 1 : -1, el = t - H.t0, part = H.part, e = H.e;
+    if (H.phase === 'reach') {   // 손이 막대 쪽으로 간다
+      const k = ease(Math.min(1, el / 190)), g = goals[side];
+      part.updateWorldMatrix(true, false); q.copy(h.grip); part.localToWorld(q);
+      g.copy(person.userData.arms[side].rest); person.localToWorld(g); g.lerp(q, k); armGoal[side] = g;
+      leanX = Math.max(leanX, .14 * k);
+      if (el >= 190) { scene.attach(part); H.A.P.copy(part.position); H.A.Q.copy(part.quaternion); H.phase = 'toMouth'; H.t0 = t; H.dur = 440; }
+      return;
+    }
+    // 들고 있는 자세와 입에 댄 자세
+    dv.set(h.holdD[0] * s, h.holdD[1], h.holdD[2]).normalize(); Qh.setFromUnitVectors(h.axis, dv);
+    Ph.copy(h.grip).multiplyScalar(h.k).applyQuaternion(Qh).negate(); Ph.x += h.holdG[0] * s; Ph.y += h.holdG[1] + Math.sin(t * .0021 + side) * .01; Ph.z += h.holdG[2];
+    dv.set(h.biteD[0] * s, h.biteD[1], h.biteD[2]).normalize(); Qm.setFromUnitVectors(h.axis, dv);
+    Pm.copy(h.tip(H.pre, e.max)).multiplyScalar(h.k).applyQuaternion(Qm).negate().add(mouthW); Pm.z += .03;
+    let pull = -1;
+    if (H.phase === 'toMouth') {
+      const k = ease(Math.min(1, el / H.dur));
+      part.position.lerpVectors(H.A.P, Pm, k); part.position.y += Math.sin(k * PI) * .05; part.quaternion.slerpQuaternions(H.A.Q, Qm, k); leanX = Math.max(leanX, .14 * k);
+      if (el >= H.dur) { e.biting = false; if (e.want != null) showBites(e, e.want); H.phase = 'atMouth'; H.t0 = t; }
+    } else if (H.phase === 'atMouth') {
+      part.position.copy(Pm); part.quaternion.copy(Qm); leanX = Math.max(leanX, .14);
+      if (el >= 160) { H.A.P.copy(Pm); H.A.Q.copy(Qm); H.phase = 'back'; H.t0 = t; H.dur = h.cheese ? 900 : 460; }
+    } else if (H.phase === 'back') {
+      const kr = Math.min(1, el / H.dur), k = ease(kr);
+      part.position.lerpVectors(H.A.P, Ph, k); part.quaternion.slerpQuaternions(H.A.Q, Qh, k); leanX = Math.max(leanX, .14 * (1 - k));
+      if (h.cheese && kr < .8) pull = kr / .8;
+      if (kr >= 1) H.phase = 'idle';
+    } else { part.position.copy(Ph); part.quaternion.copy(Qh); }
+    part.updateMatrixWorld(true);
+    q.copy(h.grip); part.localToWorld(q); q.y -= .04; armGoal[side] = goals[side].copy(q);
+    if (e.obj.userData.sync) e.obj.userData.sync();
+    if (pull >= 0) { h.cheese.getWorldPosition(cutW); cheesePull(pull); }
+  });
+  for (let i = putting.length - 1; i >= 0; i--) {   // 내려놓는 중
+    const p = putting[i], H = p.H, k = (t - p.t0) / 280, obj = H.e.obj;
+    if (k >= 1) { settle(H); putting.splice(i, 1); }
+    else { obj.updateWorldMatrix(true, false); q.copy(H.h.homeP); obj.localToWorld(q); H.part.position.lerpVectors(p.P, q, ease(k)); H.part.position.y += Math.sin(k * PI) * .05; H.part.quaternion.slerpQuaternions(p.Q, H.h.homeQ, ease(k)); H.part.updateMatrixWorld(true); }
+    if (obj.userData.sync) obj.userData.sync();
+  }
+  for (let i = fading.length - 1; i >= 0; i--) { const f = fading[i], k = (t - f.t0) / 260; if (k >= 1) { scene.remove(f.part); dispose(f.part); fading.splice(i, 1); } else f.part.scale.setScalar(f.k * (1 - ease(k))); }
   // 몸을 살짝 숙이고, 팔을 움직인다 (할 일이 없는 손은 식탁 위 제자리로 돌아간다)
   if (person) {
     person.rotation.x = lerp(person.rotation.x, leanX, .3); person.rotation.z = lerp(person.rotation.z, leanZ, .3);
@@ -961,6 +1141,7 @@ function skewerPic(fruits, coated, cap){
   });
 }
 function fruitPic(k){ return keep('fr' + k, () => snap(fruit3(k, false), { up: .35 })); }
+function decoPic(id){ return DECO[id] ? keep('deco' + id, () => snap(DECO[id](), { up: .3 })) : ''; }
 function avatarPic(av){
   return keep('a' + JSON.stringify([av.skin, av.hair, av.hairColor, av.shirt, av.acc]), () => snap(buildPerson(av), { cam: v3(0, 1.04, 3.35), look: v3(0, .9, 0) }));
 }
@@ -978,7 +1159,7 @@ if (window.ResizeObserver) new ResizeObserver(fit).observe(stage); else addEvent
 const guard = (f, fb) => (...a) => { try { return f(...a); } catch (e) { return typeof fb === 'function' ? fb() : fb; } };
 const mid = () => ({ x: W / 2, y: H * .5 });
 window.Stage3D = {
-  setAvatar: guard(setAvatar), setMouth: guard(setMouth), setName: guard(setName), setLive: guard(setLive), setSilver: guard(setSilver), setTable: guard(setTable),
+  setAvatar: guard(setAvatar), setMouth: guard(setMouth), setName: guard(setName), setLive: guard(setLive), setSilver: guard(setSilver), setTable: guard(setTable), setDeco: guard(setDeco), decoPic: guard(decoPic, ''),
   spot: guard(spot, mid), mouthXY: guard(mouthXY, mid), bite,
   foodPic: guard(foodPic, ''), skewerPic: guard(skewerPic, ''), fruitPic: guard(fruitPic, ''), avatarPic: guard(avatarPic, '')
 };
