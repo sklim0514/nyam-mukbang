@@ -2,12 +2,15 @@
 'use strict';
 
 const CACHE = 'nyam-mukbang-v1';
-// 게임 전체가 index.html 한 파일이다. 시작 주소('./')로 한 번만 저장한다
-const FILES = ['./', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+// 게임은 index.html 과 3D 무대(stage3d.js) 두 파일이다. 시작 주소('./')로 한 번만 저장한다
+const FILES = ['./', 'stage3d.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+// 3D 를 그리는 three.js (stage3d.js 가 부르는 주소와 같아야 한다)
+const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
 const STATIC = /\.(html|json|png|svg|ico|js|css)$/;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // three.js 는 못 받아도 설치는 되게 한다 (그때는 게임이 2D 그림으로 나온다)
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES).then(() => c.add(THREE_URL).catch(() => {}))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -25,6 +28,9 @@ self.addEventListener('fetch', (e) => {
       .then((r) => r || (req.mode === 'navigate' ? caches.match('./') : null)).then((r) => r || Response.error())));
   } else if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     // 글꼴: 저장해 둔 것이 있으면 그것부터
+    e.respondWith(caches.match(req, { ignoreVary: true }).then((r) => r || fetch(req).then(keep)));
+  } else if (req.url === THREE_URL) {
+    // three.js: 버전이 주소에 들어 있어 바뀌지 않는다. 저장해 둔 것이 있으면 그것부터
     e.respondWith(caches.match(req, { ignoreVary: true }).then((r) => r || fetch(req).then(keep)));
   }
   // 그 밖의 주소(로그인·저장 서버)는 건드리지 않는다. 언제나 인터넷으로 바로 간다

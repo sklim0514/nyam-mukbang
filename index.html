@@ -13,6 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="어린이를 위한 ASMR 먹방 방송 놀이 게임. 채널 이름을 정하고 주인공을 꾸민 뒤, 핸드폰으로 피자, 떡볶이, 라면, 마라탕, 치킨, 핫도그를 주문하거나 과일 탕후루를 직접 만들어 식탁에 올리고, 라이브 방송을 켜서 음식을 눌러 먹으면 진짜 같은 먹는 소리가 나고 댓글이 올라오며 코인을 받는다. 구독자 10만 명이 되면 실버 버튼을 받는다. 핸드폰 화면에서도 할 수 있다. 노란 배경에 굵은 테두리의 스티커 같은 그림체. 먹방 게임, ASMR, 방송 놀이.">
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js" integrity="sha512-QbgvOagVq2O5Ompxc2TOWKYQnJ1e+Y0JbTUQD9l2tUUtbdCWDqa7WA4REFVlSuFwWQmJLGtE+nW0EJMlmOx2RQ==" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
@@ -503,6 +504,33 @@ button.chip.ch:not(:disabled)::after{content:'';width:0;height:0;border:5px soli
 @keyframes fall{to{transform:translateY(115vh) rotate(720deg)}}
 @keyframes award{from{transform:scale(.2) rotate(-25deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* ===== 3D 무대: stage3d.js 가 켜지면 #stage 에 .three 가 붙고, 2D 방·주인공·음식 그림은 숨는다 ===== */
+#c3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage.three{background:#9ED8CA}
+.stage.three::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(43,33,64,.2))}
+.stage.three .neon,.stage.three .ring,.stage.three .mic,.stage.three .avatar{display:none}
+.stage.three .table{background:none;border:0;pointer-events:none}
+.stage.three .table::after{display:none}
+.stage.three .items{left:0;right:0;top:0;bottom:0;display:block}
+.stage.three .item,.stage.three .slot{position:absolute;display:block;pointer-events:auto}
+.stage.three .item svg{display:none}
+.stage.three .item .lbl,.stage.three .slot span{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap}
+.stage.three .item.tang{flex-basis:auto}
+.stage.three .slot i{position:absolute;left:33%;top:50%;width:34%;aspect-ratio:1;margin-top:-17%;background:rgba(255,255,255,.82);border-color:rgba(43,33,64,.7)}
+.stage.three .award{transform:translate(-50%,-50%);width:clamp(28px,min(9cqw,13cqh),54px)}
+.stage.three .award:active{transform:translate(-50%,-50%) scale(.94)}
+.stage.three .award svg{opacity:0}
+/* 3D 로 찍은 작은 그림 (핸드폰 메뉴, 요청 쪽지, 꾸미기 미리보기 등) */
+img.t3{display:block;width:100%;height:auto}
+.ph-card>img.t3{width:74%}
+.ph-type>img.t3{width:74px;flex:none}
+.fruit-b img.t3{width:48px;height:48px}
+.thumb .f img.t3{max-height:100%;width:auto;max-width:100%}
+.reqcard .pic img.t3{max-height:110px}
+.tk-skewer img.t3{pointer-events:none}
+@media (max-height:640px) and (max-width:559px){.ph-card>img.t3{width:58%}}
+.g3 .start-art .f:nth-child(2){width:13%}
+.g3 #m-auth .start-art .f:nth-child(2){width:10%}
 </style>
 </head>
 <body>
@@ -1594,6 +1622,10 @@ function drawAvatar(av){
 /* ================= 화면 그리기 ================= */
 const live = { on: false, starting: false, t0: 0, sec: 0, iv: null, chatT: null, eaten: {}, bites: 0, viewers: 0, peak: 0, last: null };
 let eating = false;
+// 3D 무대(stage3d.js). 준비되면 window.Stage3D 가 들어오고, 없으면 아래 2D 그림을 그대로 쓴다
+let G3 = null;
+const img3 = url => `<img class="t3" alt="" src="${url}">`;
+const avatarArt = av => { const u = G3 && G3.avatarPic(av); return u ? img3(u) : drawAvatar(av); };
 
 function itemLabel(it){ return FOODS[it.kind] ? (typeName(it) ? typeName(it) + ' ' : '') + FOODS[it.kind].name : ''; }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); }
@@ -1608,20 +1640,23 @@ function renderHUD(bump){
   if (mine) chip.setAttribute('aria-label', `내 계정 · ${S.channel || '내 채널'}`); else chip.removeAttribute('aria-label');
   $('#neon').textContent = S.channel || '내 채널';
   $('#neon').style.setProperty('--len', Math.max(3, (S.channel || '내 채널').length));
+  if (G3) G3.setName(S.channel || '내 채널');
   $('#hud-subs').textContent = fmtSubs(S.subs);
   $('#hud-coins').textContent = S.coins.toLocaleString('ko-KR');
   if (bump) { const c = $('#hud-coin'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
 }
-function renderAvatar(){ $('#avatar').innerHTML = drawAvatar(S.av); }
-function setMouth(m){ const a = $('#avatar .av'); if (a) a.dataset.m = m; }
+function renderAvatar(){ $('#avatar').innerHTML = drawAvatar(S.av); if (G3) G3.setAvatar(S.av); }
+function setMouth(m){ const a = $('#avatar .av'); if (a) a.dataset.m = m; if (G3) G3.setMouth(m); }
 function renderTable(dropId){
   const box = $('#items');
   let h = S.table.map(it => `<button class="item ${it.kind}${it.id === dropId ? ' drop' : ''}" data-act="eat" data-id="${it.id}" aria-label="${itemLabel(it)} 먹기">${foodSVG(it)}<span class="lbl">${itemLabel(it)}</span></button>`).join('');
   // 빈 자리는 + 접시로 보여 줘서 더 올릴 수 있다는 걸 알려 준다
   for (let i = S.table.length; i < MAXT; i++) h += `<button class="slot" data-act="slot" aria-label="빈 접시, 음식 올리기"><i>+</i><span>음식 올리기</span></button>`;
   box.innerHTML = h;
+  if (G3) G3.setTable(S.table, dropId);
 }
 function renderOnAir(){
+  if (G3) G3.setLive(live.on);
   $('#onair').innerHTML = live.on
     ? `<span class="badge on"><i></i>LIVE <b id="lv-time">${fmtClock(live.sec)}</b></span><span class="badge asmr"><span class="eq"><i></i><i></i><i></i><i></i></span>ASMR</span><span class="badge vw">시청자 <b id="lv-view">${fmtN(live.viewers)}</b>명</span>`
     : `<span class="badge off">방송 준비 중</span>`;
@@ -1654,6 +1689,7 @@ function renderAward(){
   const a = $('#award');
   a.setAttribute('aria-label', S.silver ? '실버 버튼 보기' : '구독자 목표 보기');
   a.innerHTML = silverSVG(!S.silver) + (S.silver ? '' : '<small>10만 명</small>');
+  if (G3) G3.setSilver(!!S.silver);
 }
 // 구독자 눈금: 100명, 1천 명, 1만 명, 10만 명이 같은 간격이다
 const goalPct = n => n >= GOAL ? 100 : Math.max(3, Math.min(99, (Math.log10(Math.max(n, 10)) - 1) * 25));
@@ -1691,7 +1727,7 @@ function startArt(){
     { kind: 'pizza', variant: 'pepperoni' }, { kind: 'tang', fruits: ['berry', 'muscat', 'grape', 'berry'] }, null,
     { kind: 'tteok', variant: 'plain' }, { kind: 'ramen', tops: ['egg', 'pa'] }
   ];
-  return sample.map(f => f ? `<div class="f">${foodSVG(f).replace(STEAM, '')}</div>` : `<div class="me">${drawAvatar(S.av)}</div>`).join('');
+  return sample.map(f => f ? `<div class="f">${plain(f)}</div>` : `<div class="me">${avatarArt(S.av)}</div>`).join('');
 }
 function openStart(){
   $('#start-art').innerHTML = startArt();
@@ -1707,7 +1743,7 @@ const AV_ROWS = [
 ];
 const COLOR_NAMES = { skin: ['밝은 피부', '살구 피부', '구릿빛 피부', '갈색 피부'], hairColor: ['검정', '갈색', '노랑', '분홍', '파랑', '보라'], shirt: ['빨강', '노랑', '초록', '파랑', '보라', '분홍'] };
 function renderAvEditor(){
-  $('#av-prev').innerHTML = drawAvatar(S.av);
+  $('#av-prev').innerHTML = avatarArt(S.av);
   $('#av-opts').innerHTML = AV_ROWS.map(r => `<div class="opt-row"><span>${r.name}</span><div class="opts">${r.vals.map((v, i) => r.color
     ? `<button class="sw${S.av[r.k] === i ? ' on' : ''}" style="background:${v}" data-act="av-set" data-k="${r.k}" data-i="${i}" aria-label="${r.name} ${COLOR_NAMES[r.k][i]}" aria-pressed="${S.av[r.k] === i}"></button>`
     : `<button class="tx${S.av[r.k] === i ? ' on' : ''}" data-act="av-set" data-k="${r.k}" data-i="${i}" aria-pressed="${S.av[r.k] === i}">${v}</button>`).join('')}</div></div>`).join('');
@@ -1715,7 +1751,7 @@ function renderAvEditor(){
 
 /* ================= 핸드폰 (냠냠배달) ================= */
 const ph = { view: 'home', busy: false, kind: '' };
-const plain = it => foodSVG(it).replace(STEAM, '');
+const plain = it => { const u = G3 && G3.foodPic(it); return u ? img3(u) : foodSVG(it).replace(STEAM, ''); };
 function renderPhone(it){
   const el = $('#phone-screen');
   if (ph.view === 'home') {
@@ -1761,10 +1797,11 @@ const tk = { fruits: [], phase: 'pick' };
 function openTang(){ tk.fruits = []; tk.phase = 'pick'; $('#tk-skewer').classList.remove('dip'); $('#tk-count').hidden = true; renderTang(); openM('m-tang'); }
 function renderTang(pop){
   const coated = tk.phase === 'hard' || tk.phase === 'done';
-  $('#tk-skewer').innerHTML = drawTang(tk.fruits, { cap: CAP, horiz: true, coated, pop });
+  const sk3 = G3 && G3.skewerPic(tk.fruits, coated, CAP);
+  $('#tk-skewer').innerHTML = sk3 ? img3(sk3) : drawTang(tk.fruits, { cap: CAP, horiz: true, coated, pop });
   $('#tk-steps').innerHTML = stepsHTML(['과일 꽂기', '설탕물 묻히기', '3초 굳히기'], { pick: 0, dip: 1, hard: 2, done: 3 }[tk.phase]);
   const picking = tk.phase === 'pick';
-  $('#tk-fruits').innerHTML = Object.keys(FRUITS).map(k => `<button class="fruit-b" data-act="tk-add" data-f="${k}" ${picking ? '' : 'disabled'}><svg viewBox="-20 -20 40 40">${fruitG(k)}</svg>${FRUITS[k]}</button>`).join('');
+  $('#tk-fruits').innerHTML = Object.keys(FRUITS).map(k => `<button class="fruit-b" data-act="tk-add" data-f="${k}" ${picking ? '' : 'disabled'}>${(G3 && G3.fruitPic(k)) ? img3(G3.fruitPic(k)) : `<svg viewBox="-20 -20 40 40">${fruitG(k)}</svg>`}${FRUITS[k]}</button>`).join('');
   $('#tk-say').textContent = { pick: tk.fruits.length >= CAP ? '꼬치가 꽉 찼어요! 이제 설탕물에 묻혀요.' : tk.fruits.length ? `과일 ${tk.fruits.length}개! 더 꽂아도 돼요. (${CAP}개까지)` : '과일을 누르면 꼬치에 쏙 꽂혀요.', dip: '설탕물에 퐁당!', hard: '딱딱하게 굳는 중…', done: '반짝반짝 탕후루 완성!' }[tk.phase];
   $('#tk-undo').hidden = !picking; $('#tk-undo').disabled = !tk.fruits.length;
   const b = $('#tk-btn');
@@ -1878,8 +1915,9 @@ async function eat(id){
   if (eating) return;
   const it = S.table.find(x => x.id === id); if (!it || it.bites <= 0) return;
   eating = true;
-  const btn = $(`.item[data-id="${id}"] svg`), st = $('#stage').getBoundingClientRect();
-  const r1 = btn.getBoundingClientRect(), mr = $('#avatar .mouth-anchor').getBoundingClientRect();
+  const g3 = G3, st = $('#stage').getBoundingClientRect();
+  // 음식과 입이 화면 어디에 있는지. 3D 무대가 켜져 있으면 거기에 물어본다
+  const r1 = g3 ? g3.spot(id) : $(`.item[data-id="${id}"] svg`).getBoundingClientRect(), mr = g3 ? g3.mouthXY() : $('#avatar .mouth-anchor').getBoundingClientRect();
   // 무엇을 한입 먹는지 정한다
   let piece = null;
   if (it.kind === 'tang') piece = it.fruits[it.bites - 1];
@@ -1891,22 +1929,22 @@ async function eat(id){
   live.bites++; live.last = { kind: it.kind, fruit: it.kind === 'tang' ? piece : null, variant: it.variant };
   renderTable();
   const size = Math.max(36, Math.min(70, st.width * 0.12));
-  const x0 = r1.left + r1.width / 2 - st.left, y0 = (it.kind === 'tang' ? r1.top + size * 0.4 : r1.top + r1.height * 0.45) - st.top;
-  const mx = mr.left + mr.width / 2 - st.left, my = mr.top + mr.height / 2 - st.top;
+  const x0 = g3 ? r1.x : r1.left + r1.width / 2 - st.left, y0 = g3 ? r1.y : (it.kind === 'tang' ? r1.top + size * 0.4 : r1.top + r1.height * 0.45) - st.top;
+  const mx = g3 ? mr.x : mr.left + mr.width / 2 - st.left, my = g3 ? mr.y : mr.top + mr.height / 2 - st.top;
   const sp = document.createElement('div'); sp.className = 'bite'; sp.innerHTML = sprite;
   sp.style.cssText = `width:${size}px;height:${size}px;left:${x0 - size / 2}px;top:${y0 - size / 2}px`;
-  $('#fx').appendChild(sp);
+  if (!g3) $('#fx').appendChild(sp);
   setMouth('open');
   const dx = mx - x0, dy = my - y0;
   let play = () => 0;
   try {
-    const fly = sp.animate([
+    const fly = g3 ? g3.bite(it, piece) : sp.animate([
       { transform: 'translate(0,0) scale(1)' },
       { transform: `translate(${dx * 0.5}px,${dy * 0.6 - 30}px) scale(1.2)`, offset: 0.55 },
       { transform: `translate(${dx}px,${dy}px) scale(.4)` }
-    ], { duration: 400, easing: 'ease-in-out' });
+    ], { duration: 400, easing: 'ease-in-out' }).finished;
     play = Snd.eat(it.kind);   // 음식이 입으로 날아가는 동안 먹는 소리를 골라 둔다
-    await fly.finished;
+    await fly;
   } catch (e) {}
   sp.remove();
   setMouth('chew'); document.body.classList.add('munch');
@@ -2001,7 +2039,7 @@ function openReview(){
   const views = Math.max(res.peak, 5) * rint(9, 14), likes = Math.round(views * rand(.2, .4));
   const nicks = [...NICKS].sort(() => Math.random() - .5);
   $('#rev-body').innerHTML = `<div class="two"><div>
-    <div class="video"><div class="thumb"><div class="a">${drawAvatar(S.av)}</div><div class="f">${plain(first.item)}</div></div>
+    <div class="video"><div class="thumb"><div class="a">${avatarArt(S.av)}</div><div class="f">${plain(first.item)}</div></div>
       <div class="vmeta"><span></span><b style="font-weight:400">${esc(S.channel)} 먹방 ${S.videos}화</b><span>조회수 ${views.toLocaleString('ko-KR')}회 · 좋아요 ${likes.toLocaleString('ko-KR')}개</span></div></div>
     <ul class="cmts">
       <li><b>${nicks[0]}</b>${esc(praise)}</li>
@@ -2115,6 +2153,7 @@ function dropLive(){
   if (!live.on) return;
   live.on = false; clearInterval(live.iv); clearTimeout(live.chatT);
   document.body.classList.remove('live'); $('#bar-idle').hidden = false; $('#bar-live').hidden = true;
+  if (G3) G3.setLive(false);
 }
 function leaveGame(){
   dropLive(); $$('.modal').forEach(m => { m.hidden = true; }); $('#tut').hidden = true;
@@ -2415,6 +2454,16 @@ function start(data){
   if (Acct.on()) { startOnline(); return; }
   load(data); enter();
 }
+// 3D 무대가 준비되면(조금 늦게 온다) 지금 화면을 3D 로 다시 그린다
+addEventListener('stage3d', () => {
+  G3 = window.Stage3D || null; if (!G3) return;
+  document.body.classList.add('g3');
+  renderAll();
+  if (!$('#m-start').hidden) $('#start-art').innerHTML = startArt();
+  if (!$('#m-auth').hidden) $('#auth-art').innerHTML = startArt();
+  if (!$('#m-avatar').hidden) renderAvEditor();
+  if (!$('#tut').hidden) showTut();
+});
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S);
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
@@ -2433,5 +2482,7 @@ try {
 } catch (e) {}
 })();
 </script>
+<!-- 3D 무대: 못 불러와도 게임은 2D 그림으로 그대로 된다 -->
+<script type="module" src="stage3d.js"></script>
 </body>
 </html>

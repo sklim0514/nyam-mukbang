@@ -32,7 +32,8 @@
 
 ## 만든 방법
 
-- 게임 전체가 `index.html` 한 파일이에요. 따로 설치할 것이 없어요.
+- 게임은 `index.html` 과 `stage3d.js` 두 파일이에요. 따로 설치할 것이 없어요.
+- 방·식탁·주인공·음식은 `stage3d.js` 가 3D 로 그려요([three.js](https://threejs.org) 0.160 을 cdnjs 에서 불러와요). 3D 를 못 쓰는 기기에서는 `index.html` 안의 2D 그림으로 그대로 돼요.
 - 앱으로 설치할 수 있게 `manifest.json`(앱 정보), `icons/`(아이콘), `sw.js`(인터넷 없이도 열리게 파일을 저장해 두는 일꾼)가 함께 있어요. 아이콘은 `tools/make_icons.py` 로 게임 속 그림에서 만들었어요.
 - 먹는 소리는 freesound.org 의 CC0(자유 이용) 녹음을 썼어요. 출처는 `index.html` 안에 적혀 있어요.
 - 로그인과 저장은 Firebase(Authentication, Firestore)를 써요. `index.html` 안의 `apiKey`, `projectId` 는 비밀번호가 아니라 공개 식별자이고, 저장 내용은 서버 규칙이 지켜요(본인만 읽고 쓸 수 있어요).
@@ -40,6 +41,10 @@
 ## 고친 뒤 다시 올리기
 
 `main` 가지에 올리면 1~2분 뒤 게임 주소에 반영돼요.
+
+## 3D 로 바꾸기 전(2D) 버전으로 돌아가기
+
+3D 로 바꾸기 직전의 게임은 `backup-2d` 표시(태그)와 `backup/2d` 가지에 그대로 남아 있어요. 돌아가려면 `main` 을 그 버전으로 되돌려 올리면 돼요.
 
 ## 내 컴퓨터에서 시험하기
 
