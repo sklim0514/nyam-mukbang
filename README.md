@@ -30,6 +30,27 @@
 - **비밀번호를 잊으면 되찾을 수 없어요.** 진짜 이메일을 받지 않기 때문이에요. 꼭 적어 두세요.
 - 채널 이름은 화면 왼쪽 위의 채널 이름을 눌러 언제든 바꿀 수 있어요.
 
+## 관리자와 선물
+
+`joonbro0514` 아이디로 로그인하면 채널 이름 옆에 "관리자" 표시가 붙고, 도움말(?) 창에 "관리자 창 열기"가 생겨요.
+관리자는 자기 코인·구독자를 바꾸고, 모든 것을 공짜로 사고, 실버 버튼을 바로 받고, 다른 플레이어(또는 모두)에게 코인·구독자 선물을 보낼 수 있어요.
+
+선물은 서버의 선물함(`nyamGifts`)에 적혀요. 선물을 쓰려면 Firebase 콘솔 → Firestore → 규칙에서, `match /databases/{database}/documents {` 안에 아래를 **더해요**(있던 규칙은 그대로 둬요).
+
+```
+    // 먹방 게임 선물함: 관리자만 적고, 받는 사람만 읽는다
+    function isNyamAdmin() {
+      return request.auth != null && request.auth.token.email == 'joonbro0514@nyam-mukbang.example.com';
+    }
+    match /nyamGifts/{who} {
+      allow read: if request.auth != null && (who == 'all' || request.auth.token.email == who + '@nyam-mukbang.example.com' || isNyamAdmin());
+      allow create, update: if isNyamAdmin()
+        && request.resource.data.keys().hasOnly(['v', 'updatedAt', 'json'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 50000;
+    }
+```
+
 ## 만든 방법
 
 - 게임은 `index.html` 과 `stage3d.js` 두 파일이에요. 따로 설치할 것이 없어요.

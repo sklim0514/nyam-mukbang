@@ -58,6 +58,31 @@ async function fb(req, res, url) {
     if (!uid) return err(res, 400, 'INVALID_REFRESH_TOKEN');
     return send(res, 200, { expires_in: String(ctl.ttl), token_type: 'Bearer', refresh_token: f.get('refresh_token'), id_token: issue(uid), user_id: uid, project_id: '1' });
   }
+  // 선물함 nyamGifts/{받는 아이디|all}: 관리자만 적고, 받는 사람(과 관리자)만 읽는다 (보안 규칙 흉내)
+  const gm = p.match(/^\/__fb\/store\/projects\/([^/]+)\/databases\/\(default\)\/documents\/nyamGifts\/([^/]+)$/);
+  if (gm) {
+    const tok = idTokens.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
+    if (!tok || tok.exp < Date.now()) return err(res, 401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED');
+    let email = ''; users.forEach((u, e) => { if (u.uid === tok.uid) email = e; });
+    const admin = email === 'joonbro0514@nyam-mukbang.example.com', who = gm[2], key = 'gift:' + who, cur = docs.get(key);
+    const name = `projects/${PROJECT}/databases/(default)/documents/nyamGifts/${who}`;
+    if (ctl.noGifts) return err(res, 403, 'Missing or insufficient permissions.', 'PERMISSION_DENIED');
+    if (req.method === 'GET') {
+      if (!(admin || who === 'all' || email === who + '@nyam-mukbang.example.com')) return err(res, 403, 'Missing or insufficient permissions.', 'PERMISSION_DENIED');
+      if (!cur) return err(res, 404, `Document "${name}" not found.`, 'NOT_FOUND');
+      return send(res, 200, Object.assign({ name }, cur));
+    }
+    if (req.method === 'PATCH') {
+      const b = JSON.parse((await body(req)) || '{}'), fields = b.fields || {}, j = fields.json && fields.json.stringValue;
+      const ex = q.get('currentDocument.exists'), ut = q.get('currentDocument.updateTime');
+      if (!admin || !Object.keys(fields).every((k) => ['v', 'updatedAt', 'json'].includes(k)) || typeof j !== 'string' || j.length >= 50000) return err(res, 403, 'Missing or insufficient permissions.', 'PERMISSION_DENIED');
+      if (ex === 'false' && cur) return err(res, 409, 'Document already exists: ' + name, 'ALREADY_EXISTS');
+      if (ut && (!cur || cur.updateTime !== ut)) return err(res, 400, 'the stored version does not match the required base version', 'FAILED_PRECONDITION');
+      const t = stamp(), doc = { fields, createTime: cur ? cur.createTime : t, updateTime: t };
+      docs.set(key, doc);
+      return send(res, 200, Object.assign({ name }, doc));
+    }
+  }
   const m = p.match(/^\/__fb\/store\/projects\/([^/]+)\/databases\/\(default\)\/documents\/saves\/([^/]+)$/);
   if (m) {
     if (m[1] !== PROJECT) return err(res, 403, 'Permission denied on the service.', 'PERMISSION_DENIED');
@@ -105,10 +130,11 @@ async function control(req, res) {
         d.updateTime = stamp(); ctl.writes++;
       }
     }
-    ['down', 'ttl', 'dropNext', 'fail'].forEach((k) => { if (k in b) ctl[k] = b[k]; });
+    ['down', 'ttl', 'dropNext', 'fail', 'noGifts'].forEach((k) => { if (k in b) ctl[k] = b[k]; });
   }
   const out = {};
   docs.forEach((d, uid) => {
+    if (uid.startsWith('gift:')) { out[uid] = JSON.parse(d.fields.json.stringValue); return; }
     let sv = null; try { sv = JSON.parse(d.fields.json.stringValue); } catch (e) { sv = null; }
     out[uid] = { updateTime: d.updateTime, keys: Object.keys(d.fields).sort(), id: d.fields.id && d.fields.id.stringValue, nick: d.fields.nick && d.fields.nick.stringValue, save: sv };
   });

@@ -68,6 +68,12 @@ h1,h2{font-family:var(--display);font-weight:400;text-wrap:balance;line-height:1
 @media (max-width:480px){.hud{gap:6px}.chip{padding:3px 9px;font-size:15px}.chip .w{display:none}.chip .n{display:block}}
 @media (max-width:360px){.hud{gap:5px}.chip{padding:3px 8px;gap:4px}.chip .u{display:none}}
 .chip.ch b{font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.chip.ch .adm{flex:none;font-style:normal;font-size:12px;line-height:1;padding:3px 6px;border-radius:999px;background:#7A4FD6;color:#fff}
+.adm-sec{border:3px solid var(--ink);border-radius:16px;background:#fff;padding:10px;margin-top:10px}.adm-sec h3{font-size:18px;font-weight:400;margin-bottom:6px}
+.adm-f{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;font-size:17px}
+.adm-f input{min-width:0;width:100%;font:inherit;font-size:18px;padding:6px 10px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+.adm-sec .btn{min-height:46px;font-size:17px}.adm-sec .btn.on{background:#4FC38A;color:#fff}.adm-msg{min-height:1.3em;text-align:center;font-size:15px;color:#6F6887;margin-top:6px}.adm-msg.bad{color:#D8362B}
+#m-gift .sheet{text-align:center}.gift-list{font-size:22px;margin:8px 0}.gift-list div{display:flex;align-items:center;justify-content:center;gap:6px}.gift-list .coin-i{width:24px;height:24px}
 .chip.ch i{width:12px;height:12px;border-radius:50%;background:var(--tomato);border:2px solid var(--ink);flex:none}
 .chip b{font-weight:400;font-variant-numeric:tabular-nums}
 .chip.coin{margin-left:auto;background:#fff}
@@ -556,7 +562,7 @@ img.t3{display:block;width:100%;height:auto}
 
 <div id="app">
   <header class="hud">
-    <button class="chip ch" id="hud-ch" data-act="account" disabled><i></i><b id="hud-name">내 채널</b></button>
+    <button class="chip ch" id="hud-ch" data-act="account" disabled><i></i><b id="hud-name">내 채널</b><em class="adm" id="hud-adm" hidden>관리자</em></button>
     <button class="chip" id="hud-goal" data-act="goal" aria-label="구독자 수와 목표 보기"><span class="w">구독자</span><svg class="n" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 11 2 7.500A5 5 0 0112 5a5 5 0 0110 2.500C22 11 20 15 12 21z" fill="#FF2E63" stroke="#2B2140" stroke-width="2.400" stroke-linejoin="round"/></svg><b id="hud-subs">0</b><span class="u">명</span></button>
     <div class="chip coin" id="hud-coin"><svg class="coin-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FFC531" stroke="#2B2140" stroke-width="2.4"/><path d="M12 6.5l1.6 3.4 3.7.4-2.8 2.5.8 3.7L12 14.6l-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" fill="#fff" opacity=".85"/></svg><b id="hud-coins">200</b></div>
     <button class="mini" data-act="help" aria-label="도움말">?</button>
@@ -705,6 +711,28 @@ img.t3{display:block;width:100%;height:auto}
   </div>
 </section>
 
+<!-- 관리자 -->
+<section class="modal" id="m-admin" hidden>
+  <div class="sheet"><button class="x" data-act="adm-close" aria-label="닫기">×</button><h2>관리자</h2>
+    <div class="adm-sec"><h3>내 코인 · 구독자 바꾸기</h3>
+      <div class="adm-f"><label for="adm-coins">코인</label><input id="adm-coins" inputmode="numeric" autocomplete="off"><label for="adm-subs">구독자</label><input id="adm-subs" inputmode="numeric" autocomplete="off"></div>
+      <div class="row"><button class="btn primary" data-act="adm-set">바꾸기</button></div>
+    </div>
+    <div class="adm-sec"><div class="row" style="margin-top:0"><button class="btn" id="adm-free" data-act="adm-free"></button><button class="btn" id="adm-silver" data-act="adm-silver"></button></div></div>
+    <div class="adm-sec"><h3>선물 보내기</h3>
+      <div class="adm-f"><label for="adm-to">받는 아이디</label><input id="adm-to" maxlength="16" autocomplete="off" autocapitalize="off" placeholder="비우면 모두에게"><label for="adm-gc">코인</label><input id="adm-gc" inputmode="numeric" autocomplete="off" placeholder="0"><label for="adm-gs">구독자</label><input id="adm-gs" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div class="row"><button class="btn primary" id="adm-send" data-act="adm-send">선물 보내기</button></div>
+      <p class="adm-msg" id="adm-msg"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 선물 받기 -->
+<section class="modal" id="m-gift" hidden>
+  <div class="sheet"><h2 style="padding-right:0">선물이 왔어요!</h2><p class="say">관리자가 선물을 보냈어요.</p><div class="gift-list" id="gift-list"></div>
+    <div class="row"><button class="btn primary big" data-act="gift-ok">받기</button></div></div>
+</section>
+
 <!-- 인테리어 -->
 <section class="modal" id="m-deco" hidden>
   <div class="sheet"><button class="x" data-act="deco-close" aria-label="닫기">×</button><h2>인테리어</h2><div id="deco-body"></div></div>
@@ -771,6 +799,7 @@ img.t3{display:block;width:100%;height:auto}
     </ol>
     <p class="credit">먹는 소리는 진짜로 먹는 소리를 녹음한 거예요. (freesound.org의 무료 녹음)</p>
     <div class="row"><button class="btn" data-act="tut-again">튜토리얼 다시 보기</button></div>
+    <div class="row" id="row-admin" hidden><button class="btn" data-act="admin">관리자 창 열기</button></div>
     <div class="row" id="row-acct" hidden><button class="btn" data-act="account">내 계정 · 로그아웃</button></div>
     <div class="row" id="row-install" hidden><button class="btn" data-act="install">앱으로 설치하기</button></div>
     <div class="row"><button class="btn" id="btn-reset" data-act="reset">처음부터 다시 하기</button></div>
@@ -861,7 +890,11 @@ const KEY = 'nyam-mukbang-v1';
 const DECOS = { frame: { name: '그림 액자', price: 100 }, vase: { name: '꽃병', price: 150 }, lamp: { name: '무드등', price: 200 }, cat: { name: '고양이 인형', price: 250 }, plant: { name: '큰 화분', price: 300 }, led: { name: 'LED 조명', price: 400 } };
 const DECO_SVG = {'frame': '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="34" height="36" rx="4" fill="#F6E7C8" stroke="#2B2140" stroke-width="3"/><rect x="13" y="12" width="22" height="24" fill="#FFE9A8" stroke="#2B2140" stroke-width="2"/><path d="M24 31l-7-7a4 4 0 017-4 4 4 0 017 4z" fill="#FF6F9C"/></svg>', 'vase': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 26V10M24 26l-8-12M24 26l9-11" stroke="#4FA548" stroke-width="2.5" fill="none"/><circle cx="24" cy="9" r="5" fill="#fff" stroke="#2B2140" stroke-width="2"/><circle cx="15" cy="13" r="5" fill="#FF8FB3" stroke="#2B2140" stroke-width="2"/><circle cx="34" cy="14" r="5" fill="#FFB03A" stroke="#2B2140" stroke-width="2"/><path d="M18 26h12l3 8q0 9-9 9t-9-9z" fill="#8EC5F2" stroke="#2B2140" stroke-width="3" stroke-linejoin="round"/></svg>', 'lamp': '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="21" r="14" fill="#FFE08A" stroke="#2B2140" stroke-width="3"/><circle cx="19" cy="17" r="3" fill="#F2C95A"/><circle cx="29" cy="25" r="4" fill="#F2C95A"/><rect x="15" y="37" width="18" height="6" rx="3" fill="#8A6A4A" stroke="#2B2140" stroke-width="2.5"/></svg>', 'cat': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 14l3-9 7 6h4l7-6 3 9q4 6 0 14 3 5 1 13H11q-2-8 1-13-4-8 0-14z" fill="#FFF6EA" stroke="#2B2140" stroke-width="3" stroke-linejoin="round"/><path d="M26 11l7-6 3 9q1 2 1 5-8 0-11-8z" fill="#F2A24A"/><circle cx="19" cy="20" r="2" fill="#2B2140"/><circle cx="29" cy="20" r="2" fill="#2B2140"/><path d="M22.5 24h3l-1.5 2z" fill="#FF8FB3" stroke="#2B2140" stroke-width="1"/></svg>', 'plant': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 30q-2-14-12-20 12 0 12 14 0-16 6-21 4 10-4 22 4-10 12-10-2 10-14 15z" fill="#3FA35A" stroke="#2B2140" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 29h20l-3 14H17z" fill="#F6F3EC" stroke="#2B2140" stroke-width="3" stroke-linejoin="round"/></svg>', 'led': '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="26" width="40" height="7" rx="3.5" fill="#2B2140"/><circle cx="9" cy="22" r="4.5" fill="#FF5FA8" stroke="#2B2140" stroke-width="2"/><circle cx="19" cy="22" r="4.5" fill="#FFC531" stroke="#2B2140" stroke-width="2"/><circle cx="29" cy="22" r="4.5" fill="#4FC38A" stroke="#2B2140" stroke-width="2"/><circle cx="39" cy="22" r="4.5" fill="#4D9DE0" stroke="#2B2140" stroke-width="2"/></svg>'};
 const decoBoost = () => 1 + S.deco.length * 0.1;
-const fresh = () => ({ v: 1, updatedAt: 0, channel: '', coins: 200, subs: 0, videos: 0, tut: false, silver: false, deco: [],
+// 관리자: 이 아이디로 로그인한 사람만. 자기 코인·구독자를 바꾸고, 다른 플레이어에게 선물을 보낼 수 있다
+const ADMIN_ID = 'joonbro0514';
+const isAdmin = () => { const u = Acct.user(); return !!u && u.id === ADMIN_ID; };
+const cost = p => (S.free && isAdmin() ? 0 : p);   // 관리자가 "모든 것 공짜"를 켜면 0
+const fresh = () => ({ v: 1, updatedAt: 0, channel: '', coins: 200, subs: 0, videos: 0, tut: false, silver: false, deco: [], free: false, giftAt: 0, giftAllAt: 0,
   av: { skin: 0, hair: 0, hairColor: 1, shirt: 0, acc: 0 }, table: [], request: null, pending: null, nextId: 1 });
 let S = fresh();
 // 로그인해서 하는 중이면 계정(서버)에 저장하고, 아니면 이 기기에 저장한다
@@ -879,6 +912,7 @@ function adopt(d){
   S = fresh();
   if (d && d.v === 1) { S = Object.assign(fresh(), d); S.av = Object.assign(fresh().av, d.av || {}); if (!Array.isArray(S.table)) S.table = []; }
   S.subs = Math.max(0, Math.floor(+S.subs || 0)); S.coins = Math.max(0, Math.floor(+S.coins || 0));
+  S.free = !!S.free; S.giftAt = +S.giftAt || 0; S.giftAllAt = +S.giftAllAt || 0;
   S.deco = Array.isArray(S.deco) ? S.deco.filter((k, i, a) => DECOS[k] && a.indexOf(k) === i) : [];
   // 예전에 저장된 음식은 그대로 두고, 빠진 값만 채운다
   S.table = S.table.filter(it => it && FOODS[it.kind]).map(it => it.kind === 'tang' ? (Array.isArray(it.fruits) && it.fruits.length ? it : null) : Object.assign({}, READY[it.kind], it)).filter(Boolean);
@@ -913,6 +947,7 @@ const Cloud = (() => {
   const TOKEN = cfg.tokenUrl || 'https://securetoken.googleapis.com/v1';
   const STORE = cfg.storeUrl || 'https://firestore.googleapis.com/v1';
   const FIELDS = ['v', 'updatedAt', 'id', 'nick', 'json'];
+  const GIFTS = cfg.giftCollection || 'nyamGifts';   // 선물함: nyamGifts/{받는 아이디}, nyamGifts/all 은 모두에게
   const inClaude = (() => { try { return !!window.claude || window.self !== window.top; } catch (e) { return true; } })();
   const enabled = () => !!(cfg.apiKey && cfg.projectId) && !inClaude && (location.protocol === 'https:' || !!cfg.authUrl);
 
@@ -1056,7 +1091,29 @@ const Cloud = (() => {
     throw docError(r);
   }
 
-  const api = { enabled, user, normId, validId, signUp, signIn, signOut, load, store, onSessionEnd: null };
+  /* ----- 선물함: 관리자만 적고, 받는 사람만 읽는다 (서버 규칙이 지킨다) ----- */
+  const boxUrl = who => `${STORE}/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/${GIFTS}/${encodeURIComponent(who)}`;
+  async function giftRead(who){
+    if (!ses) throw new CloudError('session');
+    const r = await withToken(t => call(boxUrl(who), { headers: { Authorization: 'Bearer ' + t } }));
+    if (r.status === 404) return { list: [], rev: null };
+    if (!r.ok || !r.body) throw docError(r);
+    let list = null;
+    try { list = JSON.parse(r.body.fields.json.stringValue).list; } catch (e) { list = null; }
+    return { list: Array.isArray(list) ? list : [], rev: r.body.updateTime || null };
+  }
+  async function giftWrite(who, list, rev){
+    if (!ses) throw new CloudError('session');
+    const q = ['v', 'updatedAt', 'json'].map(f => 'updateMask.fieldPaths=' + f).join('&')
+      + (rev ? '&currentDocument.updateTime=' + encodeURIComponent(rev) : '&currentDocument.exists=false');
+    const body = JSON.stringify({ fields: { v: { integerValue: '1' }, updatedAt: { integerValue: String(Date.now()) }, json: { stringValue: JSON.stringify({ list }) } } });
+    const r = await withToken(t => call(boxUrl(who) + '?' + q, { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body }));
+    if (r.ok) return true;
+    if (r.status === 400 || r.status === 404 || r.status === 409 || r.status === 412) throw new CloudError('conflict', r.msg);
+    throw docError(r);
+  }
+
+  const api = { enabled, user, normId, validId, signUp, signIn, signOut, load, store, giftRead, giftWrite, onSessionEnd: null };
   return api;
 })();
 
@@ -1660,6 +1717,7 @@ function renderHUD(bump){
   $('#hud-name').textContent = S.channel || '내 채널';
   const chip = $('#hud-ch'), mine = !!Acct.user();   // 로그인해서 하는 중이면 채널 이름을 누르면 내 계정 창이 열린다
   chip.disabled = !mine;
+  $('#hud-adm').hidden = !isAdmin();
   if (mine) chip.setAttribute('aria-label', `내 계정 · ${S.channel || '내 채널'}`); else chip.removeAttribute('aria-label');
   $('#neon').textContent = S.channel || '내 채널';
   $('#neon').style.setProperty('--len', Math.max(3, (S.channel || '내 채널').length));
@@ -1701,7 +1759,7 @@ function renderHint(){
   } else if (n >= MAXT) { who = '#btn-live'; text = '식탁이 꽉 찼어요! 라이브 방송 버튼을 눌러요.'; }
   else if (n) { who = '#btn-live'; text = `음식 ${n}개 준비! ${MAXT - n}개 더 올릴 수 있어요. 다 됐으면 라이브 방송!`; }
   else if (S.request && S.request.kind === 'tang') { who = '#btn-tang'; text = `시청자 요청! ${josa(S.request.label, '을', '를')} 만들어 볼까요?`; }
-  else if (S.coins >= PRICE) { who = '#btn-phone'; text = S.request ? `시청자 요청! 핸드폰으로 ${josa(S.request.label, '을', '를')} 주문해요.` : '핸드폰으로 음식을 주문하거나, 탕후루를 만들어요!'; }
+  else if (S.coins >= cost(PRICE)) { who = '#btn-phone'; text = S.request ? `시청자 요청! 핸드폰으로 ${josa(S.request.label, '을', '를')} 주문해요.` : '핸드폰으로 음식을 주문하거나, 탕후루를 만들어요!'; }
   else { who = '#btn-tang'; text = '코인이 모자라요. 공짜 탕후루를 만들어서 방송해요!'; }
   $('#hint').innerHTML = ARROW + `<span>${esc(text)}</span>`;
   $$('.act').forEach(b => b.classList.remove('suggest'));
@@ -1741,10 +1799,64 @@ function renderDeco(){
     <p class="deco-now">${COIN} ${fmtN(S.coins)} · 지금 <b>+${S.deco.length * 10}%</b></p>
     <div class="deco-grid">${Object.keys(DECOS).map(k => {
       const d = DECOS[k], has = S.deco.includes(k), u = G3 && G3.decoPic(k);
-      return `<button class="deco-card${has ? ' has' : S.coins < d.price ? ' poor' : ''}" data-act="deco-buy" data-k="${k}"${has ? ' disabled' : ''} aria-label="${d.name}, ${has ? '방에 놓았어요' : '코인 ' + d.price + '개'}"><span class="pic">${u ? img3(u) : DECO_SVG[k]}</span><b>${d.name}</b><small>${has ? '방에 놓았어요' : COIN + ' ' + d.price}</small></button>`;
+      return `<button class="deco-card${has ? ' has' : S.coins < cost(d.price) ? ' poor' : ''}" data-act="deco-buy" data-k="${k}"${has ? ' disabled' : ''} aria-label="${d.name}, ${has ? '방에 놓았어요' : '코인 ' + d.price + '개'}"><span class="pic">${u ? img3(u) : DECO_SVG[k]}</span><b>${d.name}</b><small>${has ? '방에 놓았어요' : COIN + ' ' + d.price}</small></button>`;
     }).join('')}</div>
     <p class="tip">하나 놓을 때마다 구독자와 시청자가 10%씩 더 와요.</p>`;
 }
+/* ================= 관리자 · 선물 ================= */
+const numIn = (id, max) => { const n = Math.floor(+String($(id).value).replace(/[^0-9]/g, '')); return Math.max(0, Math.min(max, isFinite(n) ? n : 0)); };
+function renderAdmin(){
+  $('#adm-coins').value = S.coins; $('#adm-subs').value = S.subs;
+  const f = $('#adm-free'), v = $('#adm-silver');
+  f.textContent = S.free ? '모든 것 공짜: 켜짐' : '모든 것 공짜: 꺼짐'; f.classList.toggle('on', !!S.free);
+  v.textContent = S.silver ? '실버 버튼: 받았어요' : '실버 버튼 바로 받기'; v.classList.toggle('on', !!S.silver);
+}
+function admMsg(t, bad){ const m = $('#adm-msg'); m.textContent = t; m.classList.toggle('bad', !!bad); }
+let giftBusy = false;
+async function sendGift(){
+  if (!isAdmin() || giftBusy) return;
+  const raw = $('#adm-to').value.trim(), to = raw ? Cloud.normId(raw) : 'all', coins = numIn('#adm-gc', 100000), subs = numIn('#adm-gs', 100000);
+  if (raw && !Cloud.validId(to)) { Snd.no(); admMsg('아이디는 영어·숫자 4~16자예요.', true); return; }
+  if (!coins && !subs) { Snd.no(); admMsg('코인이나 구독자 수를 적어 주세요.', true); return; }
+  giftBusy = true; $('#adm-send').disabled = true; admMsg('보내는 중이에요…');
+  try {
+    for (let i = 0; ; i++) {   // 그 사이 선물함이 바뀌었으면 한 번 더 해 본다
+      const box = await Cloud.giftRead(to);
+      const at = Math.max(Date.now(), ...box.list.map(g => (+g.at || 0) + 1));
+      try { await Cloud.giftWrite(to, box.list.concat({ at, coins, subs }).slice(-30), box.rev); break; }
+      catch (e) { if (e.code !== 'conflict' || i) throw e; }
+    }
+    Snd.sparkle(); admMsg(to === 'all' ? '모두에게 선물을 보냈어요!' : `${to}에게 선물을 보냈어요! 그 아이디가 진짜 있는지는 알 수 없어요.`);
+    $('#adm-gc').value = ''; $('#adm-gs').value = '';
+  } catch (e) {
+    Snd.no(); admMsg(e.code === 'denied' ? '서버가 막았어요. 서버 규칙에 선물함을 아직 넣지 않았어요.' : e.code === 'network' ? '인터넷이 끊겼어요. 다시 해 보세요.' : '보내지 못했어요. 잠시 뒤에 다시 해 보세요.', true);
+  }
+  giftBusy = false; $('#adm-send').disabled = false;
+}
+// 나에게 온 선물이 있는지 본다. 아직 안 받은 것만 모아서 보여 준다
+let giftWait = null, giftChecked = 0, giftUid = '';
+async function checkGifts(){
+  const u = Acct.user();
+  if (u && u.uid !== giftUid) { giftUid = u.uid; giftChecked = 0; }   // 다른 계정으로 바꿨으면 바로 다시 본다
+  if (!u || !S.channel || live.on || live.starting || giftWait || Date.now() - giftChecked < 60000) return;
+  giftChecked = Date.now();
+  try {
+    const [mine, all] = await Promise.all([Cloud.giftRead(u.id), Cloud.giftRead('all')]);
+    const now = Acct.user(); if (!now || now.uid !== u.uid) return;
+    const a = mine.list.filter(g => (+g.at || 0) > S.giftAt), b = all.list.filter(g => (+g.at || 0) > S.giftAllAt);
+    if (!a.length && !b.length) return;
+    const sum = k => a.concat(b).reduce((n, g) => n + Math.max(0, Math.min(100000, Math.floor(+g[k] || 0))), 0);
+    giftWait = { uid: u.uid, coins: sum('coins'), subs: sum('subs'), at: Math.max(S.giftAt, ...a.map(g => +g.at)), allAt: Math.max(S.giftAllAt, ...b.map(g => +g.at)) };
+    showGift();
+  } catch (e) {}   // 선물함을 못 읽어도 게임은 그대로 한다
+}
+function showGift(){
+  if (!giftWait || live.on || live.starting || document.querySelector('.modal:not([hidden])')) return;
+  $('#gift-list').innerHTML = (giftWait.coins ? `<div>${COIN} 코인 +${fmtN(giftWait.coins)}</div>` : '') + (giftWait.subs ? `<div>구독자 +${fmtN(giftWait.subs)}명</div>` : '');
+  openM('m-gift'); Snd.fanfare();
+}
+setInterval(() => { if (giftWait) showGift(); else if (!document.hidden) checkGifts(); }, 5000);
+
 function renderAll(){ renderHUD(); renderAvatar(); renderTable(); renderOnAir(); renderNote(); renderAward(); renderRoom(); renderHint(); }
 
 function putOnTable(it){
@@ -1788,7 +1900,7 @@ const plain = it => { const u = G3 && G3.foodPic(it); return u ? img3(u) : foodS
 function renderPhone(it){
   const el = $('#phone-screen');
   if (ph.view === 'home') {
-    const full = S.table.length >= MAXT, poor = S.coins < PRICE;
+    const full = S.table.length >= MAXT, poor = S.coins < cost(PRICE);
     el.innerHTML = `<div class="ph-head">냠냠배달<span class="ph-coin">${COIN} ${fmtN(S.coins)}</span></div>
       <p class="ph-sub">먹고 싶은 음식을 누르면 바로 배달 와요</p>
       ${full ? '<p class="ph-warn">식탁이 꽉 찼어요! 3개까지 올릴 수 있어요. 먼저 먹고 주문해요.</p>' : poor ? '<p class="ph-warn">코인이 모자라요. 탕후루를 만들어 방송하면 코인을 벌 수 있어요!</p>' : ''}
@@ -1809,10 +1921,10 @@ function renderPhone(it){
 async function order(kind, variant){
   if (ph.busy || !READY[kind]) return;
   if (S.table.length >= MAXT) { Snd.no(); toast('식탁이 꽉 찼어요! 3개까지 올릴 수 있어요.'); return; }
-  if (S.coins < PRICE) { Snd.no(); toast('코인이 모자라요! 탕후루를 만들어 방송해요.'); return; }
+  if (S.coins < cost(PRICE)) { Snd.no(); toast('코인이 모자라요! 탕후루를 만들어 방송해요.'); return; }
   ph.busy = true;
   const it = Object.assign(JSON.parse(JSON.stringify(READY[kind])), TYPES[kind] && TYPES[kind][variant] ? { variant } : {}, { bites: 6, max: 6 });
-  S.coins -= PRICE; S.pending = it; save();
+  S.coins -= cost(PRICE); S.pending = it; save();
   renderHUD(true); Snd.coin();
   ph.view = 'deliver'; renderPhone(it);
   await wait(1900);
@@ -2360,17 +2472,34 @@ const ACT = {
   'av-done'(){ Snd.pop(); save(); closeM('m-avatar'); renderAvatar(); if (firstRun || !S.tut) { firstRun = false; startTut(); } },
   style(){ Snd.pop(); renderAvEditor(); openM('m-avatar'); },
   deco(){ Snd.pop(); renderDeco(); openM('m-deco'); },
+  admin(){ if (!isAdmin()) return; Snd.pop(); closeM('m-help'); renderAdmin(); admMsg(''); openM('m-admin'); },
+  'adm-close'(){ Snd.back(); closeM('m-admin'); },
+  'adm-set'(){
+    if (!isAdmin()) return;
+    S.coins = numIn('#adm-coins', 9999999); S.subs = numIn('#adm-subs', 99999999); save(true);
+    Snd.coin(); renderHUD(true); renderAdmin(); renderHint(); toast('코인과 구독자를 바꿨어요');
+  },
+  'adm-free'(){ if (!isAdmin()) return; S.free = !S.free; save(true); Snd.pop(); renderAdmin(); renderHint(); },
+  'adm-silver'(){ if (!isAdmin()) return; S.silver = !S.silver; save(true); Snd.sparkle(); renderAward(); renderAdmin(); },
+  'adm-send'(){ sendGift(); },
+  'gift-ok'(){
+    const g = giftWait; giftWait = null; closeM('m-gift');
+    const u = Acct.user(); if (!g || !u || u.uid !== g.uid) return;
+    S.coins += g.coins; S.subs += g.subs; S.giftAt = g.at; S.giftAllAt = g.allAt; save(true);
+    Snd.coin(); renderHUD(true); renderHint();
+    if (!S.silver && S.subs >= GOAL) openSilver();
+  },
   'deco-close'(){ Snd.back(); closeM('m-deco'); },
   'deco-buy'(el){
     const k = el.dataset.k, d = DECOS[k]; if (!d || S.deco.includes(k)) return;
-    if (S.coins < d.price) { Snd.no(); toast('코인이 모자라요! 방송을 하면 코인을 벌어요.'); return; }
+    if (S.coins < cost(d.price)) { Snd.no(); toast('코인이 모자라요! 방송을 하면 코인을 벌어요.'); return; }
     const gain = Math.max(20, Math.round(S.subs * 0.05));   // 방이 예뻐져서 구독자가 바로 늘어난다
-    S.coins -= d.price; S.deco.push(k); S.subs += gain; save();
+    S.coins -= cost(d.price); S.deco.push(k); S.subs += gain; save();
     Snd.sparkle(); renderHUD(true); renderRoom(); renderDeco();
     toast(`${d.name}${josa(d.name, '을', '를').slice(d.name.length)} 놓았어요! 구독자 +${fmtN(gain)}명`);
     if (!S.silver && S.subs >= GOAL) { closeM('m-deco'); openSilver(); }
   },
-  help(){ Snd.pop(); $('#btn-reset').textContent = '처음부터 다시 하기'; delete $('#btn-reset').dataset.sure; $('#row-acct').hidden = !Acct.user(); openM('m-help'); },
+  help(){ Snd.pop(); $('#btn-reset').textContent = '처음부터 다시 하기'; delete $('#btn-reset').dataset.sure; $('#row-acct').hidden = !Acct.user(); $('#row-admin').hidden = !isAdmin(); openM('m-help'); },
   'auth-tab'(el){ if (auth.busy) return; Snd.pop(); authMode(el.dataset.tab); },
   account(){
     if (!Acct.user()) return;
@@ -2408,7 +2537,7 @@ const ACT = {
   'ph-food'(el){
     const k = el.dataset.k;
     // 종류를 고르는 음식은 고르는 화면으로. 못 살 때(식탁이 꽉 참, 코인 모자람)는 바로 까닭을 알려 준다
-    if (TYPES[k] && !ph.busy && S.table.length < MAXT && S.coins >= PRICE) { Snd.pop(); ph.view = 'types'; ph.kind = k; renderPhone(); }
+    if (TYPES[k] && !ph.busy && S.table.length < MAXT && S.coins >= cost(PRICE)) { Snd.pop(); ph.view = 'types'; ph.kind = k; renderPhone(); }
     else order(k);
   },
   'ph-type'(el){ order(ph.kind, el.dataset.v); },
@@ -2473,7 +2602,7 @@ function enter(){
   if (S.pending) {
     const it = S.pending;
     if (READY[it.kind] && S.table.length < MAXT) putOnTable(Object.assign({}, READY[it.kind], it));
-    else { S.pending = null; if (READY[it.kind]) S.coins += PRICE; save(); renderHUD(); }
+    else { S.pending = null; if (READY[it.kind]) S.coins += cost(PRICE); save(); renderHUD(); }
   }
   if (!S.silver && S.subs >= GOAL) openSilver();
 }
