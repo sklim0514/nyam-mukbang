@@ -114,15 +114,16 @@ const liquid = mat => mesh(disc(), mat, { r: [-PI / 2, 0, 0], cast: false });
 // 모락모락 김
 function addSteam(g, y, spread){
   const list = [];
-  for (let i = 0; i < 5; i++) {
-    const s = new T.Sprite(own(new T.SpriteMaterial({ map: steamTex(), transparent: true, opacity: 0, depthWrite: false })));
-    s.userData = { ph: i / 5, x: (Math.random() - .5) * spread, z: (Math.random() - .5) * spread };
+  for (let i = 0; i < 7; i++) {
+    const s = new T.Sprite(own(new T.SpriteMaterial({ map: steamTex(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })));
+    s.userData = { ph: i / 7, x: (Math.random() - .5) * spread, z: (Math.random() - .5) * spread };
     g.add(s); list.push(s);
   }
-  g.userData.tick = t => list.forEach(s => {
+  g.userData.tick = (t, off) => list.forEach(s => {
+    s.visible = !off; if (off) return;   // 손에 들고 있을 때는 접시에서 김이 나지 않는다
     const u = s.userData, k = (t * .00033 + u.ph) % 1;
     s.position.set(u.x + Math.sin(k * 6 + u.ph * 9) * .05, y + k * .55, u.z);
-    const sc = .14 + k * .26; s.scale.set(sc, sc, 1); s.material.opacity = Math.sin(k * PI) * .26;
+    const sc = .13 + k * .24; s.scale.set(sc, sc * 1.25, 1); s.material.opacity = Math.sin(k * PI) * .8;
   });
 }
 
@@ -197,7 +198,6 @@ function mkTteok(it, o){
     egg.visible = b > 1; egg.position.set(egg.userData.u[0] * (rr - .04), lv + .03, egg.userData.u[1] * (rr - .04));
     if (cheese) { cheese.visible = b > 0; cheese.position.y = lv + .05; cheese.scale.set(.1 + .14 * k, .03, .1 + .14 * k); }
   };
-  if (!o.thumb) addSteam(g, .2, .3);
   g.userData.top = .25;
   return g;
 }
@@ -237,7 +237,6 @@ function mkRamen(it, o){
     if (cheese) { cheese.visible = b > 2; cheese.position.y = lv + .05 * k + .01; }
     pa.forEach((m, i) => { m.visible = i < Math.ceil(pa.length * k); m.position.y = lv + m.userData.dy * k + .008; });
   };
-  if (!o.thumb) addSteam(g, .28, .3);
   g.userData.top = .32;
   return g;
 }
@@ -280,7 +279,6 @@ function mkMala(it, o){
     parts.forEach((m, i) => { m.visible = i < n; m.position.set(m.userData.u[0] * (rr - .07), lv + m.userData.dy, m.userData.u[1] * (rr - .07)); });
     bits.forEach(m => m.position.set(m.userData.u[0] * (rr - .03), lv + .003 + (m.userData.up || 0), m.userData.u[1] * (rr - .03)));
   };
-  if (!o.thumb) addSteam(g, .25, .34);
   g.userData.top = .3;
   return g;
 }
@@ -373,6 +371,88 @@ function dogChunk(v){
   return g;
 }
 
+/* ---- 손에 들고 베어 먹는 간식 (군고구마, 붕어빵, 호빵): 길이 방향이 x, 베어 무는 쪽이 -x ---- */
+const squircle = () => geoOf('squircle', () => { const s = new T.Shape(), n = 40; for (let i = 0; i <= n; i++) { const a = i / n * TAU, c = Math.cos(a), d = Math.sin(a), x = Math.sign(c) * Math.sqrt(Math.abs(c)), y = Math.sign(d) * Math.sqrt(Math.abs(d)); if (i) s.lineTo(x, y); else s.moveTo(x, y); } return new T.ShapeGeometry(s); });
+function snack(o){
+  const g = new T.Group(), part = new T.Group(), lp = new T.Plane(v3(1, 0, 0), 1), wp = new T.Plane(v3(1, 0, 0), 1e3);
+  const skin = (color, x = {}) => own(new T.MeshPhysicalMaterial(Object.assign({ color, roughness: .8, clippingPlanes: [wp], clipShadows: true }, x)));
+  g.add(plate(1, .66)); o.build(part, skin);
+  const face = new T.Group(), R = [0, -PI / 2, 0];
+  face.add(mesh(squircleOr(o), o.bread, { r: R, cast: false }), mesh(squircleOr(o), o.filling, { r: R, p: [-.003, 0, 0], s: o.fill, cast: false }));
+  part.add(face); part.position.set(o.at[0], o.at[1], 0); part.rotation.set(o.lie[0], o.lie[1], o.lie[2]); g.add(part);
+  const cut = (b, max) => lerp(o.x1, o.x0, b / max);
+  g.userData.setBites = (b, max) => {
+    const full = b >= max, cx = cut(b, max), [ry, rz, dy] = o.sect(cx);
+    lp.constant = full ? 1 : -cx; face.visible = !full; face.position.set(cx, dy || 0, 0); face.scale.set(1, Math.max(.01, ry), Math.max(.01, rz));
+  };
+  g.userData.sync = () => { part.updateWorldMatrix(true, false); wp.copy(lp).applyMatrix4(part.matrixWorld); };
+  g.userData.top = .24;
+  g.userData.hold = { part, k: 1, grip: o.grip, axis: v3(-1, 0, 0), tip: (b, max) => v3(cut(b, max), 0, 0), holdD: o.holdD, holdG: [.52, .2, .17], biteD: o.biteD, cheese: null };
+  return g;
+}
+const squircleOr = o => o.square ? squircle() : disc();
+const SWEET = { honey: [0x8A3540, 0xF7981D, .25], chestnut: [0x9A4A3E, 0xF7DF92, .85], purple: [0x54264F, 0x7B3BA6, .5] };
+function mkSweet(it){
+  const [sk, inn, ro] = SWEET[it.variant] || SWEET.honey, L = .28, R = .108;
+  return snack({
+    x0: -L, x1: .05, at: [-.02, .15], lie: [0, .5, 0], grip: v3(.24, 0, 0), holdD: [-.25, 1, .1], biteD: [-.6, .55, -.55], fill: .9,
+    bread: std('swRim' + it.variant, { color: 0xE8C27A, roughness: .8 }), filling: phy('swIn' + it.variant, { color: inn, roughness: ro, clearcoat: ro < .4 ? .8 : 0, bumpMap: bumpTex(), bumpScale: .8 }),
+    sect: x => { const k = Math.sqrt(Math.max(0, 1 - (x / L) * (x / L))); return [R * k, R * k]; },
+    build(g, skin){
+      g.add(mesh(lumpGeo('goguma', 57, .07), skin(sk, { roughness: .9, bumpMap: bumpTex(), bumpScale: 2.4 }), { s: [L, R, R] }));
+      // 손으로 잡는 쪽을 감싼 종이
+      g.add(mesh(geoOf('swPaper', () => { const c = new T.CylinderGeometry(.13, .09, .22, 22, 1, true); c.rotateZ(PI / 2); return c; }), std('swPaper', { color: 0xF3EAD6, roughness: .95, side: T.DoubleSide }), { p: [.19, 0, 0] }));
+    }
+  });
+}
+const BUNGEO = { pat: 0x4B1D1A, cream: 0xFFDF82, choco: 0x3A1C10 };
+// 붕어 모양의 반 높이: 입 → 몸통 → 꼬리
+const fishH = x => { const P = [[-.29, .035], [-.25, .075], [-.17, .115], [-.06, .13], [.05, .1], [.13, .05], [.16, .045], [.21, .085], [.27, .12]]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], clamp((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]), 0, 1)); return .12; };
+function mkBungeo(it){
+  return snack({
+    x0: -.29, x1: .1, at: [-.02, .095], lie: [-PI / 2, 0, .4], grip: v3(.24, 0, 0), holdD: [-.25, 1, .1], biteD: [-.6, .55, -.55], fill: .68, square: true,
+    bread: std('bunDough', { color: 0xF7E3B0, roughness: .9 }), filling: phy('bunIn' + it.variant, { color: BUNGEO[it.variant] || BUNGEO.pat, roughness: .5, clearcoat: .3, bumpMap: bumpTex(), bumpScale: .8 }),
+    sect: x => [fishH(x) * .97, .05],
+    build(g, skin){
+      const geo = geoOf('bungeo', () => {
+        const s = new T.Shape(), n = 34, up = []; for (let i = 0; i <= n; i++) { const x = lerp(-.29, .27, i / n); up.push([x, fishH(x) - .014]); }
+        s.moveTo(up[0][0], up[0][1]); up.slice(1).forEach(p => s.lineTo(p[0], p[1])); s.lineTo(.225, 0); up.slice().reverse().forEach(p => s.lineTo(p[0], -p[1])); s.closePath();
+        const e = new T.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelThickness: .018, bevelSize: .016, bevelSegments: 4 }); e.translate(0, 0, -.035); e.computeVertexNormals(); return e;
+      });
+      g.add(mesh(geo, skin(0xCB8532, { roughness: .6, clearcoat: .25, bumpMap: bumpTex(), bumpScale: .5 })));
+      const line = skin(0x8E5218), eye = skin(0x3A2010), arc = geoOf('bunArc', () => new T.TorusGeometry(.034, .006, 6, 14, PI));
+      [-1, 1].forEach(z => {
+        const Z = z * .054;
+        g.add(mesh(sph(), eye, { p: [-.215, .035, Z], s: [.015, .015, .008], cast: false }));
+        g.add(mesh(geoOf('bunGill', () => new T.TorusGeometry(.085, .006, 6, 18, PI * .8)), line, { p: [-.2, 0, Z], r: [0, 0, -PI * .4], cast: false }));
+        [[-.06, .05], [-.06, -.02], [.0, .015], [-.0, -.055], [.055, .045], [.055, -.02]].forEach(([x, y]) => g.add(mesh(arc, line, { p: [x, y, Z], r: [0, 0, -PI / 2], cast: false })));
+        [-.05, 0, .05].forEach(y => g.add(mesh(geoOf('bunTail', () => new T.CapsuleGeometry(.005, .06, 3, 6)), line, { p: [.215, y, Z], r: [0, 0, PI / 2 + y * 6], cast: false })));
+      });
+    }
+  });
+}
+function mkHoppang(){
+  const L = .215, H = .165, LOW = .4;   // LOW: 아래쪽은 납작하다
+  return snack({
+    x0: -L, x1: .09, at: [0, .11], lie: [0, .85, 0], grip: v3(.2, -.02, 0), holdD: [-.75, .5, -.1], biteD: [-.55, .2, -1], fill: .6,
+    bread: std('hpBread', { color: 0xFFF6E2, roughness: .95, bumpMap: bumpTex(), bumpScale: 1 }), filling: phy('hpIn', { color: 0x4B1D1A, roughness: .45, clearcoat: .4, bumpMap: bumpTex(), bumpScale: .8 }),
+    sect: x => { const k = Math.sqrt(Math.max(0, 1 - (x / L) * (x / L))) * .985; return [H * k * (1 + LOW) / 2, L * k, H * k * (1 - LOW) / 2]; },
+    build(g, skin){
+      const geo = geoOf('hoppang', () => {
+        const e = new T.SphereGeometry(1, 72, 40), a = e.attributes.position;
+        for (let i = 0; i < a.count; i++) {
+          const x = a.getX(i), y = a.getY(i), z = a.getZ(i), r = Math.hypot(x, z), an = Math.atan2(z, x);
+          const fold = y > 0 ? Math.exp(-Math.pow((r - .24) / .2, 2)) * (.5 + .5 * Math.cos(an * 10 + r * 6)) * .11 : 0, dip = y > 0 ? Math.exp(-r * r / .006) * .16 : 0;
+          a.setXYZ(i, x * L, (y > 0 ? y - fold - dip : y * LOW) * H, z * L);
+        }
+        e.computeVertexNormals(); return e;
+      });
+      g.add(mesh(geo, skin(0xFFF3DC, { roughness: .6, clearcoat: .2, clearcoatRoughness: .5 })));
+      g.add(mesh(geoOf('hpPaper', () => new T.CylinderGeometry(.19, .17, .012, 8)), skin(0xD9A566, { roughness: .95 }), { p: [0, -H * LOW, 0] }));
+    }
+  });
+}
+
 /* ---- 탕후루 ---- */
 const fruitM = (k, color) => phy('fr' + k, { color, roughness: .22, clearcoat: 1, clearcoatRoughness: .05 });
 const sugarM = () => phy('sugar', { color: 0xFFE6B0, roughness: .03, clearcoat: 1, clearcoatRoughness: .02, transparent: true, opacity: .3, depthWrite: false });
@@ -414,12 +494,15 @@ function mkTang(it, o){
   return g;
 }
 
-const MAKERS = { pizza: mkPizza, tteok: mkTteok, ramen: mkRamen, mala: mkMala, chicken: mkChicken, hotdog: mkHotdog, tang: mkTang };
+// 뜨거운 음식: 김이 시작하는 높이와 퍼지는 넓이
+const STEAM_AT = { pizza: [.06, .5], tteok: [.2, .3], ramen: [.28, .3], mala: [.25, .34], chicken: [.2, .34], hotdog: [.16, .34], sweet: [.16, .34], bungeo: [.12, .34], hoppang: [.24, .22] };
+const MAKERS = { pizza: mkPizza, tteok: mkTteok, ramen: mkRamen, mala: mkMala, chicken: mkChicken, hotdog: mkHotdog, tang: mkTang, sweet: mkSweet, bungeo: mkBungeo, hoppang: mkHoppang };
 const maxOf = it => it.kind === 'tang' ? (it.max || (it.fruits || []).length || 1) : (it.max || 6);
 function mkFood(it, o = {}){
   const g = MAKERS[it.kind] ? MAKERS[it.kind](it, o) : new T.Group();
   const max = maxOf(it);
   if (g.userData.setBites) g.userData.setBites(it.bites == null ? max : it.bites, max);
+  if (STEAM_AT[it.kind] && !o.thumb) addSteam(g, STEAM_AT[it.kind][0], STEAM_AT[it.kind][1]);
   return g;
 }
 
@@ -429,8 +512,19 @@ function chopsticks(){
   g.add(rod(v3(-.012, -.01, 0), v3(.3, .42, .12), .009, m)); g.add(rod(v3(.012, .01, 0), v3(.33, .4, .1), .009, m));
   return g;
 }
+// 포크: 끝이 음식에 꽂혀 있고 손잡이는 오른쪽 위로 간다 (젓가락과 같은 쪽)
+function fork(){
+  const m = std('fork', { color: 0xDDE2EA, metalness: .95, roughness: .22 }), g = new T.Group();
+  [-1, 0, 1].forEach(i => g.add(rod(v3(i * .022, -.03, 0), v3(i * .022, .09, 0), .006, m)));
+  g.add(rod(v3(-.022, .09, 0), v3(.022, .09, 0), .009, m), rod(v3(0, .09, 0), v3(0, .5, 0), .011, m));
+  g.quaternion.setFromUnitVectors(v3(0, 1, 0), v3(.3, .4, .1).normalize());
+  return g;
+}
+// 어떤 도구로 먹나: 국물·면은 젓가락, 양념이 묻는 것은 포크, 나머지는 손
+const toolOf = it => it.kind === 'ramen' || it.kind === 'mala' ? 'chop' : it.kind === 'tteok' || (it.kind === 'chicken' && it.variant !== 'fried') ? 'fork' : '';
 function mkBite(it, piece){
   const g = new T.Group();
+  if (toolOf(it) === 'fork') g.add(fork());
   switch (it.kind) {
     case 'pizza': { const s = pizzaSlice(it.variant, 0), mid = s.userData.mid; s.position.set(-Math.cos(mid) * .24, 0, Math.sin(mid) * .24); const h = grp(s); h.rotation.set(.9, mid - PI / 2, 0); g.add(h); g.scale.setScalar(.8); break; }
     case 'tteok': { const jj = it.variant === 'jjajang'; g.add(mesh(cakeGeo(), cakeMat(jj), { r: [0, 0, 1.1], s: 1.25 })); if (it.variant === 'cheese') g.add(mesh(lumpGeo('melt', 5, .12), phy('melt', { color: 0xFFDD66, roughness: .3, clearcoat: .5 }), { s: [.07, .03, .06], p: [0, .03, 0] })); break; }
@@ -517,7 +611,9 @@ function buildPerson(av){
   );
   open.position.copy(mp); open.rotation.x = .42;
   const chew = mesh(geoOf('chew', () => new T.CapsuleGeometry(.012, .06, 4, 10)), dark, { p: [mp.x, mp.y + .01, mp.z + .006], r: [.42, 0, PI / 2], cast: false });
-  open.visible = chew.visible = false; head.add(smile, open, chew);
+  const blow = grp(mesh(geoOf('lips', () => new T.TorusGeometry(.027, .012, 8, 20)), std('lips', { color: 0xE87F86, roughness: .5 }), { cast: false }), mesh(disc(), dark, { s: .024, cast: false }));
+  blow.position.set(mp.x, mp.y + .01, mp.z + .016); blow.rotation.x = .42;
+  open.visible = chew.visible = blow.visible = false; head.add(smile, open, chew, blow);
   const anchor = new T.Object3D(); anchor.position.set(0, mp.y, mp.z + .04); head.add(anchor);
 
   // 머리카락: 뒤로 기운 반구 + 앞머리 + 모양마다 다른 부분
@@ -587,7 +683,7 @@ function buildPerson(av){
       head.add(mesh(sph(), ink, { p: [-.2, mp.y - .02, mp.z + .05], s: .03 })); break;
     }
   }
-  root.userData = { head, eyesOpen, eyesHappy, cheeks, smile, open, chew, anchor, body, arms };
+  root.userData = { head, eyesOpen, eyesHappy, cheeks, smile, open, chew, blow, anchor, body, arms };
   return root;
 }
 
@@ -800,7 +896,7 @@ function setAvatar(av){
 function setMouth(m){
   mouth = m; if (!person) return;
   const u = person.userData;
-  u.smile.visible = m === 'smile'; u.open.visible = m === 'open'; u.chew.visible = m === 'chew';
+  u.smile.visible = m === 'smile'; u.open.visible = m === 'open'; u.chew.visible = m === 'chew'; u.blow.visible = m === 'blow';
   u.eyesOpen.visible = m !== 'chew'; u.eyesHappy.visible = m === 'chew';
   if (m === 'chew') chewT0 = performance.now();
 }
@@ -935,13 +1031,40 @@ function spot(id){ const e = items.get(id); return toPx(e ? v3(e.obj.position.x,
 const mouthW = v3();
 function mouthXY(){ if (!person) return { x: W / 2, y: H * .4 }; person.updateWorldMatrix(true, true); return toPx(person.userData.anchor.getWorldPosition(mouthW)); }
 
+/* ---- 입김: 후후 불면 입에서 음식 쪽으로 나가고, 음식의 김도 같이 날린다 ---- */
+const BLOW = 720, puffs = []; let puffT = 0;
+function puff(x, y, z, vx, vy, vz, size, life, op){
+  let p = puffs.find(k => !k.s.visible);
+  if (!p) { if (puffs.length > 30) return; p = { s: new T.Sprite(new T.SpriteMaterial({ map: steamTex(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })), v: v3() }; scene.add(p.s); puffs.push(p); }
+  p.s.visible = true; p.s.position.set(x, y, z); p.v.set(vx, vy, vz); p.size = size; p.life = life; p.op = op; p.t0 = performance.now(); p.last = p.t0;
+}
+function movePuffs(t){
+  puffs.forEach(p => {
+    if (!p.s.visible) return;
+    const k = (t - p.t0) / p.life; if (k >= 1) { p.s.visible = false; return; }
+    p.s.position.addScaledVector(p.v, Math.max(0, t - p.last) / 1000); p.last = t;
+    const sc = p.size * (.5 + Math.max(0, k) * 1.5); p.s.scale.set(sc, sc, 1); p.s.material.opacity = Math.sin(clamp(k, 0, 1) * PI) * p.op;
+  });
+}
+const J = a => (Math.random() - .5) * a;
+function hotPuffs(t, F, blowing){   // F: 들고 있는 음식의 자리
+  if (t - puffT < 65) return; puffT = t;
+  if (blowing) {
+    dv.subVectors(F, mouthW).normalize();
+    puff(mouthW.x, mouthW.y, mouthW.z + .03, dv.x * .7 + J(.15), dv.y * .7 + J(.15), dv.z * .7 + .2, .11, 520, .75);
+    puff(F.x + J(.08), F.y + .05, F.z + .06, dv.x * .6 + J(.3), .25, .5, .14, 560, .5);
+  } else puff(F.x + J(.08), F.y + .06, F.z + .03, J(.08), .42, 0, .12, 620, .5);
+}
+
 /* ---- 한입 먹기: 조각이 음식에서 입으로 날아간다 ---- */
-function bite(it, piece){
+// onBlow 를 주면 뜨거운 음식이다: 입 앞에서 멈춰 후후 분 다음에 먹는다 (불기 시작할 때 onBlow 를 부른다)
+function bite(it, piece, onBlow){
+  const hot = typeof onBlow === 'function', wait = hot ? BLOW : 0, tell = ms => { if (hot) setTimeout(onBlow, ms); };
   const reach = 190, dur = 440;   // 손 뻗기 → 입으로 가져가기
   try {
     const e = items.get(it.id), from = e ? v3(e.obj.position.x * .93, (e.obj.userData.top || .25) * .8, FZ - .1) : v3(0, .25, FZ - .1);
-    // 왼쪽 음식은 왼손, 나머지는 오른손. 라면·마라탕은 젓가락 끝을 잡는다
-    const side = from.x < -.3 ? 0 : 1, s = side ? 1 : -1, chop = it.kind === 'ramen' || it.kind === 'mala';
+    // 왼쪽 음식은 왼손, 나머지는 오른손. 젓가락·포크는 손잡이 끝을 잡는다
+    const side = from.x < -.3 ? 0 : 1, s = side ? 1 : -1, tool = toolOf(it);
     const h = e && e.obj.userData.hold;
     if (h) {   // 탕후루·핫도그: 통째로 들어서 먹고, 먹은 뒤에도 계속 들고 있는다
       const now = performance.now();
@@ -954,16 +1077,18 @@ function bite(it, piece){
         hold[i] = H;
       }
       if (H.phase !== 'reach') { H.A.P.copy(H.part.position); H.A.Q.copy(H.part.quaternion); H.phase = 'toMouth'; H.dur = 380; }
+      H.hot = hot; if (hot) total += 200; tell(total - 200);
       H.t0 = now; H.pre = e.shown == null ? e.max : e.shown; e.biting = true;
       lookX = i ? .3 : -.3;
-      return new Promise(res => setTimeout(res, total));
+      return new Promise(res => setTimeout(res, total + wait));
     }
     putDown(side);
     const m = mkBite(it, piece); m.position.copy(from); m.visible = false; scene.add(m);
     lookX = clamp(from.x, -1, 1);
-    flights.push({ m, from, t0: performance.now(), reach, dur, side, sx: chop && s < 0 ? -1 : 1, off: chop ? v3(s * .31, .4, .11) : v3(s * .045, -.075, .05) });
+    flights.push({ m, from, t0: performance.now(), reach, dur, hot, side, sx: tool && s < 0 ? -1 : 1, off: tool === 'chop' ? v3(s * .31, .4, .11) : tool ? v3(s * .26, .33, .1) : v3(s * .045, -.075, .05) });
+    tell(reach + 340);
   } catch (err) {}
-  return new Promise(res => setTimeout(res, reach + dur));
+  return new Promise(res => setTimeout(res, reach + dur + wait + (hot ? 100 : 0)));
 }
 
 /* ---- 매 장면 ---- */
@@ -986,7 +1111,8 @@ function draw(now){
     let rx = Math.sin(t * .0011) * .02, ry = Math.sin(t * .0007) * .04, y = 1.07 + br * .008, rz = Math.sin(t * .0009) * .015;
     if (mouth === 'open') { rx += .2; ry += lookX * .28; }
     if (mouth === 'chew') { const c = Math.sin((t - chewT0) * .022); y += c * .012; rx += .06 + c * .03; u.chew.scale.set(1, 1 + c * .25, 1 + Math.abs(c) * .5); u.cheeks.forEach(k => k.scale.setScalar(.058 * (1.35 + c * .12))); rz += Math.sin((t - chewT0) * .011) * .03; }
-    else u.cheeks.forEach(k => k.scale.setScalar(.058));
+    else u.cheeks.forEach(k => k.scale.setScalar(mouth === 'blow' ? .072 : .058));
+    if (mouth === 'blow') { rx += .1 + Math.sin(t * .02) * .015; ry += lookX * .15; }
     h.rotation.x = lerp(h.rotation.x, rx, .25); h.rotation.y = lerp(h.rotation.y, ry, .2); h.rotation.z = lerp(h.rotation.z, rz, .2); h.position.y = y;
     const bl = (t % 4300) < 130 ? .12 : 1; u.eyesOpen.scale.y = lerp(u.eyesOpen.scale.y, bl, .5);
   }
@@ -994,7 +1120,7 @@ function draw(now){
   items.forEach(e => {
     const o = e.obj; o.position.x = lerp(o.position.x, SX[e.slot], .2);
     if (e.drop) { const k = (t - e.drop) / 520; if (k >= 1) { e.drop = 0; o.position.y = 0; o.scale.set(1, 1, 1); } else { const f = 1 - Math.pow(1 - k, 3), bounce = Math.sin(clamp((k - .62) / .38, 0, 1) * PI) * .06; o.position.y = (1 - f) * 1.5 + bounce; o.scale.set(1, 1 - Math.sin(clamp((k - .55) / .2, 0, 1) * PI) * .1, 1); } }
-    if (o.userData.tick) o.userData.tick(t);
+    if (o.userData.tick) o.userData.tick(t, holdOf(e) >= 0);
     if (e.want != null && !e.biting) showBites(e, e.want);
     if (o.userData.sync) o.userData.sync();
   });
@@ -1004,7 +1130,7 @@ function draw(now){
   armGoal[0] = armGoal[1] = null; let leanX = 0, leanZ = 0;
   for (let i = flights.length - 1; i >= 0; i--) {
     const f = flights[i], el = t - f.t0;
-    if (el >= f.reach + f.dur) { scene.remove(f.m); dispose(f.m); flights.splice(i, 1); continue; }
+    if (el >= f.reach + f.dur + (f.hot ? BLOW + 100 : 0)) { scene.remove(f.m); dispose(f.m); flights.splice(i, 1); continue; }
     if (!person) { f.m.visible = false; continue; }
     const g = goals[f.side];
     if (el < f.reach) {   // 손이 음식 쪽으로 간다
@@ -1012,8 +1138,13 @@ function draw(now){
       g.copy(person.userData.arms[f.side].rest); person.localToWorld(g); q.copy(f.from).add(f.off); g.lerp(q, k);
       f.m.visible = false; leanX = .2 * k; leanZ = -f.from.x * .09 * k;
     } else {              // 집은 조각을 입으로 가져간다
-      const k = (el - f.reach) / f.dur, e = ease(k), sc = lerp(1, .55, Math.max(0, (k - .6) / .4));
+      const u = el - f.reach, NEAR = .8;   // NEAR: 후후 불 때 멈추는 자리 (입 바로 앞)
+      const blowing = f.hot && u >= 340 && u < 340 + BLOW;
+      const e = !f.hot ? ease(u / f.dur) : u < 340 ? ease(u / 340) * NEAR : blowing ? NEAR : lerp(NEAR, 1, clamp((u - 340 - BLOW) / 200, 0, 1));
+      const sc = lerp(1, .55, clamp((e - .8) / .2, 0, 1));
+      if (blowing && mouth !== 'blow') setMouth('blow'); else if (f.hot && !blowing && mouth === 'blow') setMouth('open');
       q.copy(f.from).lerp(mouthW, e); q.y += Math.sin(e * PI) * .26; q.z += Math.sin(e * PI) * .1;
+      if (f.hot) { q.z += .1 * Math.sin(Math.min(1, e / NEAR) * PI / 2) * (1 - clamp((e - NEAR) / .2, 0, 1)); hotPuffs(t, q, blowing); }
       f.m.visible = true; f.m.position.copy(q); f.m.scale.set(f.sx * sc, sc, sc);
       g.copy(q).addScaledVector(f.off, sc); leanX = .2 * (1 - e); leanZ = -f.from.x * .09 * (1 - e);
     }
@@ -1040,8 +1171,15 @@ function draw(now){
     let pull = -1;
     if (H.phase === 'toMouth') {
       const k = ease(Math.min(1, el / H.dur));
+      if (H.hot) { Pm.z += .17; Pm.y -= .05; }   // 뜨거우면 입 앞에서 멈춘다
       part.position.lerpVectors(H.A.P, Pm, k); part.position.y += Math.sin(k * PI) * .05; part.quaternion.slerpQuaternions(H.A.Q, Qm, k); leanX = Math.max(leanX, .14 * k);
-      if (el >= H.dur) { e.biting = false; if (e.want != null) showBites(e, e.want); H.phase = 'atMouth'; H.t0 = t; }
+      if (H.hot) { part.updateMatrixWorld(true); q.copy(h.tip(H.pre, e.max)); part.localToWorld(q); hotPuffs(t, q, false); if (el >= H.dur) { H.phase = 'blow'; H.t0 = t; setMouth('blow'); } }
+      else if (el >= H.dur) { e.biting = false; if (e.want != null) showBites(e, e.want); H.phase = 'atMouth'; H.t0 = t; }
+    } else if (H.phase === 'blow') {     // 후후~
+      part.quaternion.copy(Qm); leanX = Math.max(leanX, .14);
+      const k = clamp((el - BLOW) / 200, 0, 1); part.position.copy(Pm); part.position.z += .17 * (1 - k); part.position.y -= .05 * (1 - k);
+      if (el < BLOW) { part.updateMatrixWorld(true); q.copy(h.tip(H.pre, e.max)); part.localToWorld(q); hotPuffs(t, q, true); } else if (mouth === 'blow') setMouth('open');
+      if (k >= 1) { e.biting = false; if (e.want != null) showBites(e, e.want); H.phase = 'atMouth'; H.t0 = t; }
     } else if (H.phase === 'atMouth') {
       part.position.copy(Pm); part.quaternion.copy(Qm); leanX = Math.max(leanX, .14);
       if (el >= 160) { H.A.P.copy(Pm); H.A.Q.copy(Qm); H.phase = 'back'; H.t0 = t; H.dur = h.cheese ? 900 : 460; }
@@ -1072,6 +1210,7 @@ function draw(now){
       poseArm(a, a.cur);
     });
   }
+  movePuffs(t);
   // 방: 방송 중이면 전구가 반짝인다
   if (state.live) room.micLed.material.emissiveIntensity = 2 + Math.sin(t * .006) * 1.2;
   renderer.render(scene, camera);
@@ -1127,8 +1266,9 @@ function trim(src){
 function keep(key, make){ if (!thumbs.has(key)) { if (thumbs.size > 90) thumbs.clear(); thumbs.set(key, make()); } return thumbs.get(key); }
 // 음식 그림. 다 먹기 전 모습으로 그린다
 function foodPic(it){
-  const full = Object.assign({}, it, { bites: null });
-  return keep('f' + sigOf(full), () => snap(mkFood(full, { thumb: true })));
+  // 속이 달라야 구별되는 것(군고구마, 붕어빵)은 종류를 고를 때 베어 문 모습으로 보여 준다
+  const full = Object.assign({}, it, { bites: it.showIn ? 4 : null });
+  return keep('f' + (it.showIn ? 'in' : '') + sigOf(full), () => snap(mkFood(full, { thumb: true })));
 }
 // 탕후루 만드는 창의 눕힌 꼬치 (cap 칸짜리 꼬치에 과일이 n개)
 function skewerPic(fruits, coated, cap){
