@@ -494,9 +494,55 @@ function mkTang(it, o){
   return g;
 }
 
+/* ---- 음료수: 유리잔째 들고 꿀꺽꿀꺽 마신다 ---- */
+const DRINK = { cola: 0x2A0B03, milk: 0xFFFDF6, juice: 0xFF8A08 };
+const CUP_R = .118, CUP_H = .37;
+function mkDrink(it){
+  const g = new T.Group(), part = new T.Group(), v = DRINK[it.variant] ? it.variant : 'cola';
+  g.add(mesh(geoOf('coaster', () => new T.CylinderGeometry(.17, .17, .014, 36)), std('coaster', { color: 0xC99A62, roughness: .95 }), { p: [0, .007, 0] }));
+  // 마실 것: 잔을 기울여도 윗면은 늘 반듯하게 잘린다. wp 가 윗면이다
+  const wp = new T.Plane(v3(0, -1, 0), 1e3), R0 = .086, BOT = .03, TOP = CUP_H - .045;
+  const liq = mesh(geoOf('drinkIn', () => lathe([[0, BOT], [R0 - .008, BOT], [CUP_R - .012, CUP_H - .01], [0, CUP_H - .01]], 40)),
+    own(new T.MeshStandardMaterial({ color: DRINK[v], roughness: .45, side: T.DoubleSide, clippingPlanes: [wp] })), { cast: false });
+  const face = mesh(disc(), own(new T.MeshStandardMaterial({ color: v === 'cola' ? 0x4A1A0A : DRINK[v], roughness: .2 })), { r: [-PI / 2, 0, 0], cast: false });
+  part.add(liq, face);
+  const ice = [];
+  if (v !== 'milk') {
+    const im = phy('ice', { color: 0xEAF7FF, roughness: .08, clearcoat: 1, transparent: true, opacity: .72 }), ig = geoOf('ice', () => new T.BoxGeometry(.062, .062, .062));
+    [[-.042, .5, .03], [.04, 1.1, .035], [.0, 2.2, -.045]].forEach(([x, a, z]) => { const m = mesh(ig, im, { p: [x, 0, z], r: [a * .5, a, .35], cast: false }); ice.push(m); part.add(m); });
+  }
+  if (v === 'juice') {   // 잔에 꽂은 오렌지 한 조각
+    const slice = grp(mesh(geoOf('orA', () => new T.CylinderGeometry(.075, .075, .016, 32)), std('orA', { color: 0xFF8A12, roughness: .5 })), mesh(geoOf('orB', () => new T.CylinderGeometry(.065, .065, .019, 32)), std('orB', { color: 0xFFE3AE, roughness: .6 })));
+    for (let i = 0; i < 8; i++) { const c = mesh(geoOf('orC', () => new T.CylinderGeometry(.057, .057, .022, 8, 1, false, .09, TAU / 8 - .18)), std('orC', { color: 0xFFA631, roughness: .35 }), { cast: false }); c.rotation.y = i * TAU / 8; slice.add(c); }
+    slice.rotation.set(PI / 2, 0, 0); slice.scale.setScalar(.85); slice.position.set(CUP_R + .025, CUP_H - .005, .01); part.add(slice);
+  }
+  const glass = mesh(geoOf('cupG', () => lathe([[0, 0], [R0, 0], [R0 + .006, .008], [CUP_R, CUP_H], [CUP_R - .004, CUP_H + .004], [CUP_R - .008, CUP_H], [R0 - .004, .024], [0, .024]], 44)),
+    phy('glass', { color: 0xDDF1FA, roughness: .05, transparent: true, opacity: .19, side: T.DoubleSide, depthWrite: false }), { cast: false });
+  glass.renderOrder = 2; part.add(glass, mesh(geoOf('cupRim', () => new T.TorusGeometry(CUP_R - .003, .005, 8, 44)), std('cupRim', { color: 0xF4FBFF, roughness: .15 }), { p: [0, CUP_H, 0], r: [PI / 2, 0, 0], cast: false }));
+  part.position.y = .014; g.add(part);
+  let lv = null, want = 1; const up = v3(), pt = v3(), dir = v3(), qi = new T.Quaternion();
+  g.userData.setBites = (b, max) => { want = b / max; if (lv == null) { lv = want; sync(); } };
+  const sync = g.userData.sync = () => {
+    lv = Math.abs(want - lv) < .004 ? want : lerp(lv, want, .05);
+    part.updateWorldMatrix(true, true);
+    const y = lerp(BOT, TOP, lv), on = lv > .01;
+    liq.visible = on; pt.set(0, y, 0); part.localToWorld(pt);
+    wp.normal.set(0, -1, 0); wp.constant = pt.y;
+    // 윗면 뚜껑: 기울이면 숨긴다 (자른 면이 대신 보인다)
+    part.getWorldQuaternion(qi); up.set(0, 1, 0).applyQuaternion(qi);
+    face.visible = on && up.y > .985; face.position.y = y; face.scale.setScalar(lerp(R0 - .008, CUP_R - .012, (y - BOT) / (CUP_H - .01 - BOT)) * .995);
+    ice.forEach((m, i) => { m.visible = lv > .12; m.position.y = Math.max(.07, y - .004 + (i - 1) * .008); });
+  };
+  g.userData.top = .36;
+  // 남은 만큼만 기울인다: 많이 남으면 조금, 거의 비면 많이
+  const tilt = (b, max) => { const a = Math.min(1.2, Math.atan((CUP_H - lerp(BOT, TOP, b / max)) / CUP_R) + .22); return dir.set(0, Math.cos(a), -Math.sin(a)).toArray(); };
+  g.userData.hold = { part, k: 1, grip: v3(.125, .15, .03), twoSided: true, drink: true, stay: 850, axis: v3(0, 1, 0), tip: () => v3(0, CUP_H, -CUP_R + .012), holdD: [0, 1, .02], holdG: [.5, .2, .17], tilt };
+  return g;
+}
+
 // 뜨거운 음식: 김이 시작하는 높이와 퍼지는 넓이
 const STEAM_AT = { pizza: [.06, .5], tteok: [.2, .3], ramen: [.28, .3], mala: [.25, .34], chicken: [.2, .34], hotdog: [.16, .34], sweet: [.16, .34], bungeo: [.12, .34], hoppang: [.24, .22] };
-const MAKERS = { pizza: mkPizza, tteok: mkTteok, ramen: mkRamen, mala: mkMala, chicken: mkChicken, hotdog: mkHotdog, tang: mkTang, sweet: mkSweet, bungeo: mkBungeo, hoppang: mkHoppang };
+const MAKERS = { pizza: mkPizza, tteok: mkTteok, ramen: mkRamen, mala: mkMala, chicken: mkChicken, hotdog: mkHotdog, tang: mkTang, sweet: mkSweet, bungeo: mkBungeo, hoppang: mkHoppang, drink: mkDrink };
 const maxOf = it => it.kind === 'tang' ? (it.max || (it.fruits || []).length || 1) : (it.max || 6);
 function mkFood(it, o = {}){
   const g = MAKERS[it.kind] ? MAKERS[it.kind](it, o) : new T.Group();
@@ -928,7 +974,8 @@ function showBites(e, b){ e.want = null; e.shown = b; if (e.obj.userData.setBite
 
 /* ---- 손에 든 음식 (탕후루 꼬치, 핫도그): 한번 들면 내려놓지 않고 계속 들고 먹는다 ---- */
 const hold = [null, null], putting = [], fading = [], strands = [];
-const Qh = new T.Quaternion(), Qm = new T.Quaternion(), Ph = v3(), Pm = v3(), dv = v3(), cutW = v3(), midW = v3();
+const Qh = new T.Quaternion(), Qm = new T.Quaternion(), Ph = v3(), Pm = v3(), dv = v3(), cutW = v3(), midW = v3(), gripV = v3();
+const gripOf = (h, side) => { gripV.copy(h.grip); if (h.twoSided && !side) gripV.x *= -1; return gripV; };   // 잔은 손이 있는 쪽 옆면을 잡는다
 const holdOf = e => hold[0] && hold[0].e === e ? 0 : hold[1] && hold[1].e === e ? 1 : -1;
 function putDown(side){   // 다른 음식을 집으려고, 들고 있던 것을 제자리에 내려놓는다
   const H = hold[side]; if (!H) return; hold[side] = null; H.e.biting = false;
@@ -1113,6 +1160,7 @@ function draw(now){
     if (mouth === 'chew') { const c = Math.sin((t - chewT0) * .022); y += c * .012; rx += .06 + c * .03; u.chew.scale.set(1, 1 + c * .25, 1 + Math.abs(c) * .5); u.cheeks.forEach(k => k.scale.setScalar(.058 * (1.35 + c * .12))); rz += Math.sin((t - chewT0) * .011) * .03; }
     else u.cheeks.forEach(k => k.scale.setScalar(mouth === 'blow' ? .072 : .058));
     if (mouth === 'blow') { rx += .1 + Math.sin(t * .02) * .015; ry += lookX * .15; }
+    if (hold.some(H => H && H.h.drink && H.phase === 'atMouth')) rx -= .2;   // 마실 때는 고개를 뒤로
     h.rotation.x = lerp(h.rotation.x, rx, .25); h.rotation.y = lerp(h.rotation.y, ry, .2); h.rotation.z = lerp(h.rotation.z, rz, .2); h.position.y = y;
     const bl = (t % 4300) < 130 ? .12 : 1; u.eyesOpen.scale.y = lerp(u.eyesOpen.scale.y, bl, .5);
   }
@@ -1157,7 +1205,7 @@ function draw(now){
     const h = H.h, s = side ? 1 : -1, el = t - H.t0, part = H.part, e = H.e;
     if (H.phase === 'reach') {   // 손이 막대 쪽으로 간다
       const k = ease(Math.min(1, el / 190)), g = goals[side];
-      part.updateWorldMatrix(true, false); q.copy(h.grip); part.localToWorld(q);
+      part.updateWorldMatrix(true, false); q.copy(gripOf(h, side)); part.localToWorld(q);
       g.copy(person.userData.arms[side].rest); person.localToWorld(g); g.lerp(q, k); armGoal[side] = g;
       leanX = Math.max(leanX, .14 * k);
       if (el >= 190) { scene.attach(part); H.A.P.copy(part.position); H.A.Q.copy(part.quaternion); H.phase = 'toMouth'; H.t0 = t; H.dur = 440; }
@@ -1165,8 +1213,9 @@ function draw(now){
     }
     // 들고 있는 자세와 입에 댄 자세
     dv.set(h.holdD[0] * s, h.holdD[1], h.holdD[2]).normalize(); Qh.setFromUnitVectors(h.axis, dv);
-    Ph.copy(h.grip).multiplyScalar(h.k).applyQuaternion(Qh).negate(); Ph.x += h.holdG[0] * s; Ph.y += h.holdG[1] + Math.sin(t * .0021 + side) * .01; Ph.z += h.holdG[2];
-    dv.set(h.biteD[0] * s, h.biteD[1], h.biteD[2]).normalize(); Qm.setFromUnitVectors(h.axis, dv);
+    Ph.copy(gripOf(h, side)).multiplyScalar(h.k).applyQuaternion(Qh).negate(); Ph.x += h.holdG[0] * s; Ph.y += h.holdG[1] + Math.sin(t * .0021 + side) * .01; Ph.z += h.holdG[2];
+    const bd = h.tilt ? h.tilt(H.pre, e.max) : h.biteD;
+    dv.set(bd[0] * s, bd[1], bd[2]).normalize(); Qm.setFromUnitVectors(h.axis, dv);
     Pm.copy(h.tip(H.pre, e.max)).multiplyScalar(h.k).applyQuaternion(Qm).negate().add(mouthW); Pm.z += .03;
     let pull = -1;
     if (H.phase === 'toMouth') {
@@ -1182,7 +1231,7 @@ function draw(now){
       if (k >= 1) { e.biting = false; if (e.want != null) showBites(e, e.want); H.phase = 'atMouth'; H.t0 = t; }
     } else if (H.phase === 'atMouth') {
       part.position.copy(Pm); part.quaternion.copy(Qm); leanX = Math.max(leanX, .14);
-      if (el >= 160) { H.A.P.copy(Pm); H.A.Q.copy(Qm); H.phase = 'back'; H.t0 = t; H.dur = h.cheese ? 900 : 460; }
+      if (el >= (h.stay || 160)) { H.A.P.copy(Pm); H.A.Q.copy(Qm); H.phase = 'back'; H.t0 = t; H.dur = h.cheese ? 900 : 460; }
     } else if (H.phase === 'back') {
       const kr = Math.min(1, el / H.dur), k = ease(kr);
       part.position.lerpVectors(H.A.P, Ph, k); part.quaternion.slerpQuaternions(H.A.Q, Qh, k); leanX = Math.max(leanX, .14 * (1 - k));
@@ -1190,7 +1239,7 @@ function draw(now){
       if (kr >= 1) H.phase = 'idle';
     } else { part.position.copy(Ph); part.quaternion.copy(Qh); }
     part.updateMatrixWorld(true);
-    q.copy(h.grip); part.localToWorld(q); q.y -= .04; armGoal[side] = goals[side].copy(q);
+    q.copy(gripOf(h, side)); part.localToWorld(q); q.y -= .04; armGoal[side] = goals[side].copy(q);
     if (e.obj.userData.sync) e.obj.userData.sync();
     if (pull >= 0) { h.cheese.getWorldPosition(cutW); cheesePull(pull); }
   });

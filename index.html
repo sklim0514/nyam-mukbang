@@ -470,7 +470,7 @@ button.chip.ch:not(:disabled)::after{content:'';width:0;height:0;border:5px soli
   .ph-head{font-size:21px}
   .ph-sub,.ph-warn{font-size:15px}
   .ph-warn{padding:3px 10px}
-  .ph-grid{grid-template-columns:repeat(6,1fr)}
+  .ph-grid{grid-template-columns:repeat(5,1fr)}
   .ph-card{padding:5px 3px;font-size:16px}
   .ph-card>svg{width:62%}
   .ph-types{flex-direction:row}
@@ -546,6 +546,8 @@ img.t3{display:block;width:100%;height:auto}
 .reqcard .pic img.t3{max-height:110px}
 .tk-skewer img.t3{pointer-events:none}
 @media (max-height:640px) and (max-width:559px){.ph-card>img.t3{width:58%}}
+/* 음료수는 세 칸짜리 메뉴에서 맨 아래 한 줄을 다 쓴다 */
+@media not all and (max-height:520px){.ph-card[data-k="drink"]{grid-column:1/-1;flex-direction:row;justify-content:center;gap:14px}.ph-card[data-k="drink"]>img.t3,.ph-card[data-k="drink"]>svg{width:62px;flex:none}}
 .g3 .start-art .f:nth-child(2){width:13%}
 .g3 #m-auth .start-art .f:nth-child(2){width:10%}
 </style>
@@ -791,6 +793,7 @@ img.t3{display:block;width:100%;height:auto}
     <ol class="howto">
       <li>핸드폰에서 음식을 누르면 바로 배달 와요. 하나에 50코인이에요.</li>
       <li>탕후루는 직접 만들어요. 공짜예요.</li>
+      <li>음료수(콜라·우유·오렌지주스)도 핸드폰에서 주문해요. 식탁에 올리고 누르면 꿀꺽꿀꺽 마셔요.</li>
       <li>뜨거운 음식은 김이 나요. 주인공이 후후 불어서 먹어요.</li>
       <li>음식은 식탁에 3개까지 올릴 수 있어요. 준비되면 라이브 방송 버튼을 눌러요.</li>
       <li>식탁 위 음식을 눌러서 냠냠 먹어요. 진짜처럼 먹는 소리(ASMR)가 나요. 이어폰을 끼면 더 잘 들려요.</li>
@@ -867,6 +870,7 @@ const FOODS = {
   sweet:   { name: '군고구마', coin: 14 },
   bungeo:  { name: '붕어빵', coin: 14 },
   hoppang: { name: '호빵', coin: 14 },
+  drink:   { name: '음료수', coin: 12 },
   tang:  { name: '탕후루', coin: 8 }
 };
 // 배달 음식은 고를 것 없이 바로 먹을 수 있게 다 만들어져서 온다
@@ -879,21 +883,24 @@ const READY = {
   hotdog:  { kind: 'hotdog', variant: 'basic' },
   sweet:   { kind: 'sweet', variant: 'honey' },
   bungeo:  { kind: 'bungeo', variant: 'pat' },
-  hoppang: { kind: 'hoppang' }
+  hoppang: { kind: 'hoppang' },
+  drink:   { kind: 'drink', variant: 'cola' }
 };
 // 종류를 고르는 음식: 핸드폰에서 음식을 누른 다음 종류를 하나 고른다
 const TYPES = {
   chicken: { fried: '후라이드', yangnyeom: '양념', soy: '간장' },
   hotdog:  { basic: '소시지', cheese: '치즈', potato: '감자' },
   sweet:   { honey: '꿀', chestnut: '밤', purple: '자색' },
-  bungeo:  { pat: '팥', cream: '슈크림', choco: '초코' }
+  bungeo:  { pat: '팥', cream: '슈크림', choco: '초코' },
+  drink:   { cola: '콜라', milk: '우유', juice: '오렌지주스' }
 };
-// 뜨거운 음식: 김이 나고, 후후 불어서 먹는다 (탕후루만 차갑다)
-const isHot = it => it.kind !== 'tang';
+// 뜨거운 음식: 김이 나고, 후후 불어서 먹는다 (탕후루와 음료수는 차갑다)
+const isHot = it => it.kind !== 'tang' && it.kind !== 'drink';
+const isDrink = it => !!it && it.kind === 'drink';
 const typeName = it => (it && TYPES[it.kind] && TYPES[it.kind][it.variant]) || '';
 const FRUITS = { muscat: '샤인머스켓', grape: '포도', apple: '사과', pine: '파인애플', berry: '딸기' };
 const MALA_COL = ['#F6E7C6', '#F5B56B', '#E5582E', '#B8281E'];
-const SOUND_WORD = { pizza: '쭈욱~', tteok: '쫀득!', ramen: '후루룩!', mala: '호로록!', chicken: '바삭!', hotdog: '바사삭!', sweet: '포슬포슬~', bungeo: '바삭!', hoppang: '폭신폭신~', tang: '와작!' };
+const SOUND_WORD = { pizza: '쭈욱~', tteok: '쫀득!', ramen: '후루룩!', mala: '호로록!', chicken: '바삭!', hotdog: '바사삭!', sweet: '포슬포슬~', bungeo: '바삭!', hoppang: '폭신폭신~', drink: '꿀꺽꿀꺽~', tang: '와작!' };
 
 /* ================= 저장 ================= */
 const KEY = 'nyam-mukbang-v1';
@@ -1347,6 +1354,7 @@ const Snd = (() => {
     sweet:   { a: ['tb1', 'tb2', 'tb3', 'tb4', 'tb5', 'tb6', 'tb7', 'tw1'] },
     bungeo:  { a: ['hb1', 'hb2'] },
     hoppang: { a: ['tb1', 'tb2', 'tb3', 'tb4', 'tb5', 'tb6', 'tb7', 'tw1'] },
+    drink:   { a: ['gp1', 'gp2'], seq: 3 },   // 꿀꺽을 세 번 이어서
     tang:  { a: ['ti1', 'ti2', 'ti3', 'ti4', 'ti5', 'th1', 'th2', 'ta1', 'ta2', 'ta3', 'ta4'] }   // 딱딱한 것을 깨물어 와작, 아삭 (겹치지 않고 녹음 그대로)
   };
   const AFTER = { gulp: ['gp1', 'gp2'], ah: ['ah1', 'ah2', 'ah3', 'ah4'] };
@@ -1426,18 +1434,19 @@ const Snd = (() => {
       return () => {
         try {
           const t = c.currentTime + 0.02;
+          if (B.seq) { let at = 0; for (let i = 0; i < B.seq; i++) { playClip(c, i ? pickNew(kind, B.a) : a, t + at, jit(), 1); at += 0.4; } return at; }
           let len = playClip(c, a, t, jit(), 1);
           if (b && len < 1.0) len = len - 0.05 + playClip(c, b, t + len - 0.05, jit(), 0.9);   // 짧은 후루룩 뒤에는 씹는 소리를 이어 준다
           return len;
         } catch (e) { return 0; }
       };
     },
-    // 다 먹었을 때: 꿀꺽. 뜨거운 국물 음식은 "하~"까지.
+    // 다 먹었을 때: 꿀꺽. 뜨거운 국물 음식과 음료수는 "하~"까지.
     done(kind){
       const c = ac(); if (!c || TAPES[0].state !== 2) return;
       try {
         const t = c.currentTime + 0.05, len = playClip(c, pickNew('gulp', AFTER.gulp), t, 1, 1);
-        if (kind === 'ramen' || kind === 'mala') playClip(c, pickNew('ah', AFTER.ah), t + len + 0.12, 1, 1);
+        if (kind === 'ramen' || kind === 'mala' || kind === 'drink') playClip(c, pickNew('ah', AFTER.ah), t + len + 0.12, 1, 1);
       } catch (e) {}
     }
   };
@@ -1597,6 +1606,15 @@ function drawSnack(kind, v, left){
   const face = left >= 6 ? '' : `<ellipse cx="${xe}" cy="60" rx="6" ry="${P[1]}" fill="${kind === 'sweet' ? '#E8C27A' : '#FBEBC4'}" stroke="${INK}" stroke-width="2.2"/><ellipse cx="${xe}" cy="60" rx="4" ry="${P[1] * (kind === 'sweet' ? .85 : .6)}" fill="${inn}"/>`;
   return `<defs><clipPath id="${id}"><rect x="0" y="0" width="${xe}" height="120"/></clipPath></defs><circle cx="60" cy="60" r="57" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="60" cy="60" r="52" fill="none" stroke="#E7E2F0" stroke-width="2"/><g clip-path="url(#${id})">${P[0]}</g>${face}`;
 }
+// 음료수 (2D): 유리잔에 담긴 콜라·우유·오렌지주스. 마신 만큼 줄어든다
+const DRINK_COL = { cola: ['#4A1B0C', '#7A3A1E'], milk: ['#FFFDF6', '#FFFFFF'], juice: ['#FF9A1F', '#FFC06B'] };
+function drawDrink(v, left){
+  const c = DRINK_COL[v] || DRINK_COL.cola, y = 92 - left / 6 * 58, w = 17 + (92 - y) * .1;
+  const liq = left > 0 ? `<path d="M${60 - w} ${y}H${60 + w}L77 92Q60 97 43 92z" fill="${c[0]}"${v === 'milk' ? ' stroke="#CFC8B8" stroke-width="2"' : ''}/><ellipse cx="60" cy="${y}" rx="${w}" ry="4" fill="${c[1]}"/>` : '';
+  const ice = v !== 'milk' && left > 1 ? `<g fill="#EAF7FF" stroke="#9CC7DD" stroke-width="1.5" opacity=".9"><rect x="47" y="${y - 3}" width="11" height="11" rx="2" transform="rotate(-14 52 ${y})"/><rect x="61" y="${y - 2}" width="11" height="11" rx="2" transform="rotate(18 66 ${y})"/></g>` : '';
+  const org = v === 'juice' ? `<circle cx="84" cy="27" r="13" fill="#FFA631" stroke="${INK}" stroke-width="3"/><path d="M84 17v20M74 27h20M77 20l14 14M91 20L77 34" stroke="#FFE3AE" stroke-width="2"/>` : '';
+  return `<circle cx="60" cy="60" r="57" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="60" cy="60" r="52" fill="none" stroke="#E7E2F0" stroke-width="2"/>${org}${liq}${ice}<path d="M35 24L41 94Q60 101 79 94L85 24" fill="rgba(200,232,245,.25)" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M44 36l3 40" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>`;
+}
 function fruitG(k, coated){
   let s = '';
   if (k === 'muscat') s = `<ellipse rx="12.500" ry="14" fill="#C2DE6A" stroke="${INK}" stroke-width="2.5"/><ellipse cx="-4" cy="-5" rx="3" ry="4.500" fill="#E9F5B0"/>`;
@@ -1627,6 +1645,7 @@ function foodSVG(it){
     case 'ramen': return `<svg viewBox="0 -22 120 142">${STEAM}${drawRamen(b, it.tops || [])}</svg>`;
     case 'mala':  return `<svg viewBox="0 -22 120 142">${STEAM}${drawMala(it.level, it.ings, b)}</svg>`;
     case 'sweet': case 'bungeo': case 'hoppang': return `<svg viewBox="0 -22 120 142">${STEAM}${drawSnack(it.kind, it.variant, b)}</svg>`;
+    case 'drink': return `<svg viewBox="0 -22 120 142">${drawDrink(it.variant, b)}</svg>`;
     case 'chicken': return `<svg viewBox="0 -22 120 142">${STEAM}${drawChicken(it.variant, b)}</svg>`;
     case 'hotdog':  return `<svg viewBox="0 -22 120 142">${STEAM}${drawHotdog(it.variant, b)}</svg>`;
     case 'tang':  { const max = it.max || it.fruits.length; return drawTang(it.fruits, { coated: true, eaten: max - (it.bites == null ? max : it.bites), cup: true }); }
@@ -1653,6 +1672,7 @@ function biteSVG(it, fruit){
       return `<svg viewBox="0 0 60 60"><rect x="10" y="13" width="40" height="34" rx="14" fill="#E2A04A" stroke="${INK}" stroke-width="3"/><path d="M17 22q6-5 13-3" stroke="#F6CB86" stroke-width="3" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="31" rx="11" ry="9.500" fill="#F7DFA9" stroke="${INK}" stroke-width="2"/><ellipse cx="32" cy="31" rx="6.500" ry="5.500" fill="${inn[0]}" stroke="${inn[1]}" stroke-width="1.5"/></svg>`;
     }
     case 'sweet': case 'bungeo': case 'hoppang': { const c = { sweet: '#A34A52', bungeo: '#DE9A45', hoppang: '#FFFAF0' }[it.kind]; return `<svg viewBox="0 0 60 60"><rect x="10" y="12" width="40" height="36" rx="15" fill="${c}" stroke="${INK}" stroke-width="3"/><ellipse cx="32" cy="30" rx="12" ry="10" fill="${SNACK_IN[it.variant] || SNACK_IN.pat}" stroke="${INK}" stroke-width="2"/></svg>`; }
+    case 'drink': return `<svg viewBox="25 14 72 92">${drawDrink(it.variant, Math.max(1, it.bites)).replace(/^(<circle[^>]*>){2}/, '')}</svg>`;
     case 'tang': return `<svg viewBox="-20 -20 40 40">${fruitG(fruit, true)}</svg>`;
   }
   return '';
@@ -1737,7 +1757,7 @@ let G3 = null;
 const img3 = url => `<img class="t3" alt="" src="${url}">`;
 const avatarArt = av => { const u = G3 && G3.avatarPic(av); return u ? img3(u) : drawAvatar(av); };
 
-function itemLabel(it){ return FOODS[it.kind] ? (typeName(it) ? typeName(it) + ' ' : '') + FOODS[it.kind].name : ''; }
+function itemLabel(it){ if (isDrink(it)) return typeName(it); return FOODS[it.kind] ? (typeName(it) ? typeName(it) + ' ' : '') + FOODS[it.kind].name : ''; }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); }
 const openM = id => { $('#' + id).hidden = false; };
 const closeM = id => { $('#' + id).hidden = true; };
@@ -1760,7 +1780,7 @@ function renderAvatar(){ $('#avatar').innerHTML = drawAvatar(S.av); if (G3) G3.s
 function setMouth(m){ const a = $('#avatar .av'); if (a) a.dataset.m = m; if (G3) G3.setMouth(m); }
 function renderTable(dropId){
   const box = $('#items');
-  let h = S.table.map(it => `<button class="item ${it.kind}${it.id === dropId ? ' drop' : ''}" data-act="eat" data-id="${it.id}" aria-label="${itemLabel(it)} 먹기">${foodSVG(it)}<span class="lbl">${itemLabel(it)}</span></button>`).join('');
+  let h = S.table.map(it => `<button class="item ${it.kind}${it.id === dropId ? ' drop' : ''}" data-act="eat" data-id="${it.id}" aria-label="${itemLabel(it)} ${isDrink(it) ? '마시기' : '먹기'}">${foodSVG(it)}<span class="lbl">${itemLabel(it)}</span></button>`).join('');
   // 빈 자리는 + 접시로 보여 줘서 더 올릴 수 있다는 걸 알려 준다
   for (let i = S.table.length; i < MAXT; i++) h += `<button class="slot" data-act="slot" aria-label="빈 접시, 음식 올리기"><i>+</i><span>음식 올리기</span></button>`;
   box.innerHTML = h;
@@ -1940,8 +1960,8 @@ function renderPhone(it){
     // 종류 고르기: 큰 단추 세 개 중 하나를 누르면 바로 배달 온다
     const k = ph.kind, want = S.request && S.request.kind === k ? S.request.variant : '';
     el.innerHTML = `<div class="ph-head"><button class="ph-back" data-act="ph-back" aria-label="뒤로 가기">←</button>${FOODS[k].name}<span class="ph-coin">${COIN} ${fmtN(S.coins)}</span></div>
-      <p class="ph-sub">어떤 ${josa(FOODS[k].name, '을', '를')} 먹을까요?</p>
-      <div class="ph-types">${Object.keys(TYPES[k]).map(v => `<button class="ph-type${v === want ? ' want' : ''}" data-act="ph-type" data-v="${v}" aria-label="${TYPES[k][v]} ${FOODS[k].name} 주문하기, ${PRICE}코인${v === want ? ', 시청자 요청' : ''}">${plain(Object.assign({}, READY[k], { variant: v }, k === 'sweet' || k === 'bungeo' ? { showIn: true, bites: 4 } : {}))}<span class="nm"><b>${TYPES[k][v]}</b><span class="price">${COIN} ${PRICE}</span></span>${v === want ? '<em>시청자 요청</em>' : ''}</button>`).join('')}</div>`;
+      <p class="ph-sub">어떤 ${josa(FOODS[k].name, '을', '를')} ${k === 'drink' ? '마실까요' : '먹을까요'}?</p>
+      <div class="ph-types">${Object.keys(TYPES[k]).map(v => `<button class="ph-type${v === want ? ' want' : ''}" data-act="ph-type" data-v="${v}" aria-label="${itemLabel({ kind: k, variant: v })} 주문하기, ${PRICE}코인${v === want ? ', 시청자 요청' : ''}">${plain(Object.assign({}, READY[k], { variant: v }, k === 'sweet' || k === 'bungeo' ? { showIn: true, bites: 4 } : {}))}<span class="nm"><b>${TYPES[k][v]}</b><span class="price">${COIN} ${PRICE}</span></span>${v === want ? '<em>시청자 요청</em>' : ''}</button>`).join('')}</div>`;
   } else {
     el.innerHTML = `<div class="ph-deliver"><div class="ph-dfood">${plain(it)}</div><div class="road"><div class="scooter" id="scooter">${SCOOTER}</div></div><h3 id="ph-dtext">${itemLabel(it)} 배달 오는 중…</h3><p id="ph-dsub">조금만 기다려요</p></div>`;
   }
@@ -2016,6 +2036,7 @@ const CHAT_FOOD = {
   sweet:   ['군고구마 김 나는 것 봐요 🍠', '{ty} 군고구마 달콤하겠다', '우유랑 먹으면 최고예요!', '겨울엔 군고구마죠!'],
   bungeo:  ['붕어빵은 머리부터? 꼬리부터? 🐟', '{ty} 붕어빵 맛있겠다', '붕어빵 세 개만 주세요 ㅋㅋ', '속이 꽉 찼어요!'],
   hoppang: ['호빵 폭신폭신해 보여요', '호호 불어서 드세요!', '호빵 속 팥 최고 🤤', '따끈따끈하겠다!'],
+  drink:   ['꿀꺽꿀꺽 소리 시원하다!', '{ty} 나도 마시고 싶어요 🥤', '한 번에 다 마시는 거예요?', '크~ 시원하겠다!'],
   tang:  ['와작! 소리 대박 ✨', '탕후루 반짝반짝해요', '{fr} 탕후루 맛있겠다', '설탕 코팅 바삭바삭']
 };
 function fillMsg(t, e){
@@ -2082,7 +2103,7 @@ function popText(txt, x, y, cls){
   d.style.left = x + 'px'; d.style.top = y + 'px';
   $('#fx').appendChild(d); setTimeout(() => d.remove(), 1100);
 }
-const CHEW_MS = { pizza: 950, tteok: 1050, ramen: 1000, mala: 1100, chicken: 1000, hotdog: 1000, sweet: 1000, bungeo: 1000, hoppang: 1000, tang: 900 };   // 소리를 못 틀 때 한입 씹는 시간
+const CHEW_MS = { pizza: 950, tteok: 1050, ramen: 1000, mala: 1100, chicken: 1000, hotdog: 1000, sweet: 1000, bungeo: 1000, hoppang: 1000, drink: 1100, tang: 900 };   // 소리를 못 틀 때 한입 씹는 시간
 async function eat(id){
   if (!live.on) {
     if (live.starting) return;
@@ -2132,15 +2153,15 @@ async function eat(id){
   popText(SOUND_WORD[it.kind], mx + rand(-50, 50), my - st.height * 0.1);
   hearts(2);
   setViewers(live.viewers + rint(1, 4) * vstep());
-  if (Math.random() < 0.6) setTimeout(() => { if (live.on) addMsg(fillMsg(pick(CHAT_FOOD[it.kind]), live.last)); }, 350);
+  if (Math.random() < 0.6) setTimeout(() => { if (live.on) addMsg(it.variant === 'milk' && Object.values(live.eaten).some(e => e.kind === 'tteok' || e.kind === 'mala') && Math.random() < .5 ? '우유 마시면 이제 안 맵겠다! 🥛' : fillMsg(pick(CHAT_FOOD[it.kind]), live.last)); }, 350);
   await wait(len ? Math.max(750, Math.min(1600, len * 1000 - 150)) : CHEW_MS[it.kind]);   // 먹는 소리가 이어지는 동안은 다음 한입을 기다린다
   setMouth('smile'); document.body.classList.remove('munch');
   if (it.bites <= 0) {
     S.table = S.table.filter(x => x.id !== it.id);
     renderTable();
-    popText('다 먹었다!', x0, y0, 'done');
+    popText(isDrink(it) ? '다 마셨다!' : '다 먹었다!', x0, y0, 'done');
     Snd.done(it.kind);
-    if (live.on) addMsg(pick(['와 다 먹었다 👏', '완식! 👏👏', '깨끗하게 비웠네요!']));
+    if (live.on) addMsg(pick(isDrink(it) ? ['와 다 마셨다 👏', '원샷! 👏👏', '시원하겠다!'] : ['와 다 먹었다 👏', '완식! 👏👏', '깨끗하게 비웠네요!']));
   }
   save(); renderHint();
   eating = false;
@@ -2159,7 +2180,7 @@ function makeRequest(avoid){
   Object.keys(READY).forEach(k => { if (TYPES[k]) Object.keys(TYPES[k]).forEach(v => pool.push({ kind: k, variant: v })); else pool.push({ kind: k }); });
   Object.keys(FRUITS).forEach(f => pool.push({ kind: 'tang', fruit: f }));
   let r;
-  do { const k = pick(['pizza', 'tteok', 'ramen', 'mala', 'chicken', 'hotdog', 'sweet', 'bungeo', 'hoppang', 'tang', 'tang']); r = pick(pool.filter(x => x.kind === k)); } while (reqKey(r) === avoid);
+  do { const k = pick(['pizza', 'tteok', 'ramen', 'mala', 'chicken', 'hotdog', 'sweet', 'bungeo', 'hoppang', 'drink', 'tang', 'tang']); r = pick(pool.filter(x => x.kind === k)); } while (reqKey(r) === avoid);
   r.label = reqLabel(r);
   return r;
 }
@@ -2178,7 +2199,7 @@ function endLive(){
   if (live.bites > 0) {
     const tc = Math.min(60, Math.floor(live.sec / 2));
     rows.push({ label: `방송 시간 ${fmtKo(live.sec)}`, coin: tc }); total += tc;
-    list.forEach(e => { const c = e.bites * e.rate; rows.push({ label: `${e.label} ${e.bites}입`, coin: c }); total += c; });
+    list.forEach(e => { const c = e.bites * e.rate; rows.push({ label: `${e.label} ${e.bites}${e.kind === 'drink' ? '모금' : '입'}`, coin: c }); total += c; });
     if (S.request && matches(S.request, list)) {
       matched = true; prevKey = reqKey(S.request);
       rows.push({ label: `시청자 요청 성공! ${S.request.label}`, coin: BONUS, bonus: true }); total += BONUS;
@@ -2224,7 +2245,7 @@ function openReview(){
     <ul class="cmts">
       <li><b>${nicks[0]}</b>${esc(praise)}</li>
       <li><b>${nicks[1]}</b>${res.matched ? '요청한 음식 먹어 줘서 고마워요! ❤️' : esc(fillMsg(pick(['영상 잘 봤어요! 구독하고 가요', '먹는 소리가 너무 좋아요', '{ch} 영상은 다 재밌어요'])))}</li>
-      <li class="req"><b>${nicks[2]}</b>${waiting ? `아직 ${esc(josa(r.label, '을', '를'))} 기다리고 있어요 🥺` : `다음엔 ${esc(josa(r.label, '을', '를'))} 먹어 주세요!`}<em>요청</em></li>
+      <li class="req"><b>${nicks[2]}</b>${waiting ? `아직 ${esc(josa(r.label, '을', '를'))} 기다리고 있어요 🥺` : `다음엔 ${esc(josa(r.label, '을', '를'))} ${isDrink(r) ? '마셔' : '먹어'} 주세요!`}<em>요청</em></li>
     </ul></div>
     <div class="side"><div class="reqcard"><div class="pic">${plain(reqItem(r))}</div><div><small>다음 방송 요청</small><b>${esc(r.label)}</b><span>만들어서 방송하면 보너스 ${COIN} ${BONUS}</span></div></div>
     <div class="row"><button class="btn primary big" data-act="rev-ok">알겠어요!</button></div></div></div>`;
@@ -2607,7 +2628,7 @@ const ACT = {
   note(){
     if (!S.request) return;
     Snd.pop();
-    $('#note-body').innerHTML = `<div class="reqcard"><div class="pic">${plain(reqItem(S.request))}</div><div><small>시청자가 먹어 달래요</small><b>${esc(S.request.label)}</b><span>방송에서 먹으면 보너스 ${COIN} ${BONUS}</span></div></div><p class="say">${esc(reqHow(S.request))}</p>`;
+    $('#note-body').innerHTML = `<div class="reqcard"><div class="pic">${plain(reqItem(S.request))}</div><div><small>시청자가 ${isDrink(S.request) ? '마셔' : '먹어'} 달래요</small><b>${esc(S.request.label)}</b><span>방송에서 먹으면 보너스 ${COIN} ${BONUS}</span></div></div><p class="say">${esc(reqHow(S.request))}</p>`;
     openM('m-note');
   },
   'note-close'(){ Snd.back(); closeM('m-note'); }
