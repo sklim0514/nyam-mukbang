@@ -536,7 +536,7 @@ function mkDrink(it){
   g.userData.top = .36;
   // 남은 만큼만 기울인다: 많이 남으면 조금, 거의 비면 많이
   const tilt = (b, max) => { const a = Math.min(1.2, Math.atan((CUP_H - lerp(BOT, TOP, b / max)) / CUP_R) + .22); return dir.set(0, Math.cos(a), -Math.sin(a)).toArray(); };
-  g.userData.hold = { part, k: 1, grip: v3(.125, .15, .03), twoSided: true, drink: true, stay: 850, axis: v3(0, 1, 0), tip: () => v3(0, CUP_H, -CUP_R + .012), holdD: [0, 1, .02], holdG: [.5, .2, .17], tilt };
+  g.userData.hold = { part, k: 1, grip: v3(.125, .15, .03), twoSided: true, drink: true, stay: 1100, axis: v3(0, 1, 0), tip: () => v3(0, CUP_H, -CUP_R + .012), holdD: [0, 1, .02], holdG: [.5, .2, .17], tilt };
   return g;
 }
 
